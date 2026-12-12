@@ -1,10 +1,10 @@
 {
-  "tested_at": "2026-12-12T19:51:03.162571+00:00",
+  "tested_at": "2026-12-12T20:11:55.904265+00:00",
   "environment": "Codex macOS; isolated skill-folder installation with Python 3.12; Sherlock 0.16.2; User Scanner 1.5.2.7; ReportLab 5.1.3",
   "checks": {
     "host_search": "passed_with_limitations",
     "hibp_negative": "passed",
-    "dashboard": "passed",
+    "dashboard": "passed_with_limitations",
     "sherlock": "passed_with_limitations",
     "password_range": "passed",
     "automated_tests": "passed",
@@ -15,12 +15,12 @@
     "browser_fallback": "passed_with_limitations"
   },
   "automated_test_counts": {
-    "python": 76,
+    "python": 82,
     "javascript": 12,
     "original_preserved": 25
   },
   "public_release_created": false,
-  "source_sha256": "d0bbb395c615962ae08c8d9e775172ba96d347087929337d943104a7eaae10ec",
+  "source_sha256": "b6cd3fb9adae56059fa3b96358c61e5b2d184b021d2b5325bdf7d3db5595e9ee",
   "earlier_integrations_tested_at": "2026-12-12T10:26:35.659243+00:00",
   "limitations": [
     "Actual Claude Code assistant execution, Windows/Linux installation and physical iPhone viewing untested",
@@ -28,6 +28,10 @@
     "Full scans returned possible account signals, not confirmed account ownership",
     "Notification-capable User Scanner checks intentionally skipped; no allow-loud flag in final runs",
     "Earlier same-session Atlassian browser result retained without another login or notification request",
-    "The scan is not anonymous or untraceable; queried identifiers and connection metadata reach providers"
-  ]
+    "The scan is not anonymous or untraceable; queried identifiers and connection metadata reach providers",
+    "Direct local HTML opening on a PC and browser printing untested; the desktop HTTP preview was exercised",
+    "Embedded download contents verified; browser download-event capture did not complete"
+  ],
+  "scanner_integrations_tested_at": "2026-12-12T19:51:03.162571+00:00",
+  "presentation_update": "Complete HTML dashboard; email account list excludes username matches; sourced password incident guidance; no new provider audit or owner password check."
 }

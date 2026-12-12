@@ -36,7 +36,7 @@ def main(args=None):
     if args==['--doctor']:
         print(json.dumps({'python_supported':sys.version_info>=(3,10),'tools_ready':environment_ready(sys.executable),'required_versions':PINS,'browser_search':'Provided by the assistant host; unavailable tools remain named gaps.'},indent=2));return 0
     if len(args)<2 or args[0].startswith('-'):
-        print('Usage: python audit.py scope.json output-directory [--evidence receipts.json] [--browser-evidence browser.json] [--offline] [--html]\n       python audit.py --prepare private/tools-env\n       python audit.py --doctor')
+        print('Usage: python audit.py scope.json output-directory [--evidence receipts.json] [--browser-evidence browser.json] [--offline] [--no-html]\n       python audit.py --prepare private/tools-env\n       python audit.py --doctor')
         return 2
     # Plans/offline reports need no installation. All identifiers stay in the scope file.
     python=Path(sys.executable)

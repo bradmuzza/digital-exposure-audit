@@ -1,22 +1,164 @@
-"""Optional private interactive companion to the text/PDF report."""
+"""Self-contained private dashboard with every recorded service outcome."""
+import base64
+from collections import Counter
 from html import escape as e
-from readable_report import build, markdown
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+from readable_report import build, markdown, plain_text, account_rows, account_csv, display_time, risk_rows
+
+LABELS = ['Overview', 'Actions to take', 'Breach findings', 'All account checks',
+          'Exact searches', 'Check coverage', 'Risk indicators', 'Limits and beta testing', 'Passwords and changes']
+NAV=[('section-0','Overview'),('email-accounts','Email account list'),('section-8','Passwords and changes')]+[('section-'+str(i),label if i!=3 else 'All service outcomes') for i,label in enumerate(LABELS) if i not in (0,8)]
+SITE_LABELS = {'candidate':'Possible account', 'not_found':'No signal returned',
+               'unavailable':'Unavailable', 'skipped':'Skipped', 'not_applicable':'Invalid username format'}
+PROVIDERS = {'sherlock':'Sherlock · username', 'user-scanner':'User Scanner · email'}
+
+def email_accounts(data):
+    sites=[s for s in account_rows(data) if s['provider']=='user-scanner']
+    candidates=[s for s in sites if s['status']=='candidate']
+    browser_count=sum(s.get('method')=='visible-browser-result' for s in candidates)
+    scanner_count=len(candidates)-browser_count
+    counts=Counter(s['status'] for s in sites)
+    intro=('<p><strong>'+str(len(candidates))+' possible email-linked accounts:</strong> '+str(scanner_count)+' reported by User Scanner'+
+        (' and '+str(browser_count)+' from retained browser observations' if browser_count else '')+'. Username matches are excluded from this list.</p>'
+        '<p>Your total number of accounts is still unknown. Confirm the services you recognise; no signal, a skipped check or a blocked website does not prove that you have no account.</p>'
+        '<p class="muted">'+str(len(sites))+' email-service entries: '+str(counts['candidate'])+' possible accounts, '+str(counts['not_found'])+' no signal, '+str(counts['unavailable'])+' unavailable and '+str(counts['skipped'])+' notification checks skipped.</p>')
+    if not sites:intro='<p>No email-account check results were supplied. Request an email audit to run User Scanner; Sherlock checks usernames only.</p>'
+    cards=[]
+    ordered=sorted(candidates,key=lambda s:s['site'].casefold())
+    index='<ul class="email-index">'+''.join('<li><a href="#email-account-'+str(i)+'">'+e(s['site'])+'</a></li>' for i,s in enumerate(ordered))+'</ul>' if ordered else ''
+    for i,s in enumerate(ordered):
+        browser=s.get('method')=='visible-browser-result'
+        source='Retained browser observation' if browser else 'User Scanner email check'
+        body='<p><strong>'+source+'</strong> · ownership not confirmed</p><p>'+e(s['reason'])+'</p>'
+        body+='<p class="muted">'+('Evidence recorded: ' if browser else 'Observed: ')+e(display_time(s['observed_at']))+' · '+e(s['check_id'])+'</p>'
+        if s.get('previous_reason'):body+='<p class="muted">Earlier tool result: '+e(s['previous_reason'])+'</p>'
+        body+=link('Open official service',s.get('source_url',s.get('url','')))
+        cards.append('<article id="email-account-'+str(i)+'" class="finding email-card"><h3>'+e(s['site'])+'</h3>'+body+'</article>')
+    if sites and not candidates:intro+='<p>No positive email-account signals were returned in this snapshot. Review unavailable and skipped services in the full outcome table.</p>'
+    return intro+index+'<div class="card-grid">'+''.join(cards)+'</div>'
+
+def link(label, url):
+    try:
+        u=urlsplit(url)
+        valid=u.scheme=='https' and u.hostname and not u.username and not u.password
+    except (TypeError, ValueError): valid=False
+    if not valid:return ''
+    return '<a href="'+e(url,quote=True)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+e(label)+' ↗</a>'
+
+def download(label, filename, content, mime):
+    encoded=base64.b64encode(content.encode()).decode('ascii')
+    return '<a download="'+e(filename,quote=True)+'" href="data:'+mime+';base64,'+encoded+'">'+e(label)+'</a>'
+
+def service_table(data):
+    sites=account_rows(data); counts=Counter(s['status'] for s in sites)
+    totals=''.join('<div><strong>'+str(counts[state])+'</strong><span>'+e(label)+'</span></div>' for state,label in SITE_LABELS.items())
+    rows=[]
+    for s in sites:
+        source=PROVIDERS.get(s['provider'],s['provider'])
+        if s.get('method')=='visible-browser-result': source+=' + browser observation'
+        stamp=('Browser evidence recorded: ' if s.get('method')=='visible-browser-result' else 'Observed: ')+display_time(s['observed_at'])
+        details='<p>'+e(s['reason'])+'</p>'
+        details+='<p class="muted">'+e(stamp)+'<br>Check reference: '+e(s['check_id'])+'</p>'
+        if s.get('previous_reason'): details+='<p><strong>Earlier tool result:</strong> '+e(s['previous_reason'])+'</p>'
+        url=s.get('source_url',s.get('url',''))
+        details+=link('Open recorded source',url)
+        search=' '.join([s['site'],source,SITE_LABELS[s['status']],s['reason'],s.get('previous_reason','')]).casefold()
+        rows.append('<tr class="service-row" data-status="'+e(s['status'])+'" data-provider="'+e(s['provider'])+'" data-search="'+e(search,quote=True)+'">'
+            '<th scope="row">'+e(s['site'])+'</th><td>'+e(source)+'</td><td><span class="state '+e(s['status'])+'">'+e(SITE_LABELS[s['status']])+'</span></td>'
+            '<td><details class="service-detail"><summary>Reason and source</summary>'+details+'</details></td></tr>')
+    return '<p>Every service is included here. A possible account needs your confirmation; a failed check does not establish that no account exists. Skipped notification checks and invalid usernames are listed separately.</p><div class="service-totals">'+totals+'''</div>
+<div class="account-controls"><label>Find a service or reason<input type="search" id="account-search" placeholder="Try Instagram, CAPTCHA or timeout"></label>
+<label>Outcome<select id="account-status"><option value="all">All outcomes</option>'''+''.join('<option value="'+s+'">'+e(label)+'</option>' for s,label in SITE_LABELS.items())+'''</select></label>
+<label>Tool<select id="account-provider"><option value="all">Both tools</option><option value="sherlock">Sherlock · username</option><option value="user-scanner">User Scanner · email</option></select></label>
+<button type="button" id="account-reset">Reset filters</button></div>
+<p id="account-count" role="status">Showing '''+str(len(sites))+' of '+str(len(sites))+''' service entries</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Every service outcome"><table><thead><tr><th scope="col">Service</th><th scope="col">How it was checked</th><th scope="col">Outcome</th><th scope="col">What happened</th></tr></thead><tbody>'''+''.join(rows)+'''</tbody></table></div>
+<p id="account-empty" hidden>No services match these filters. Reset the filters to see every outcome.</p>
+<p class="muted">Ownership is unconfirmed for scanner matches. No account signal adds risk points by itself.</p>'''
+
+CSS = '''
+.email-index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 24px;padding-left:24px;margin:24px 0}.email-card{scroll-margin-top:24px}@media(max-width:760px){.email-index{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#171717;background:#f2f5fa;color-scheme:light;font-size:16px}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;line-height:1.55}a{color:#284f89;text-underline-offset:3px;overflow-wrap:anywhere}button,input,select{font:inherit}button,select,input[type=search]{border:1px solid #9aaecb;border-radius:8px;padding:8px 12px;min-height:44px;background:white;color:#171717}button,select,summary{cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#315583;vertical-align:middle;margin-right:8px}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.table-scroll:focus-visible{outline:3px solid #557bb3;outline-offset:3px}.wrap{max-width:1440px;margin:auto;padding:32px}.masthead{background:#171717;color:#fff;border-bottom:4px solid #a6bce0}.masthead .wrap{display:flex;gap:32px;align-items:center;justify-content:space-between}h1{font-size:36px;letter-spacing:-1px;line-height:1.15;margin:0 0 12px}h2{font-size:26px;line-height:1.25;margin:0 0 16px;letter-spacing:-.5px}h3{font-size:18px;line-height:1.4;margin:0 0 12px}p{margin:8px 0 16px}.masthead p{color:#d1daea;margin:0}.masthead .private-note{max-width:280px;font-size:14px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 24px}.metric{background:linear-gradient(135deg,#f9fbff,#eaf0fa);border:1px solid #a6bce0;border-radius:12px;padding:24px}.metric strong{font-size:40px;line-height:1.2;display:block;letter-spacing:-1px;margin-bottom:8px}.metric .label{display:block;font-weight:650;margin-bottom:4px}.metric p{font-size:14px;color:#475161;margin:0}.layout{display:grid;grid-template-columns:208px minmax(0,1fr);gap:32px}.sidebar{align-self:start;position:sticky;top:24px}.sidebar nav{display:grid;gap:4px}.sidebar a{padding:8px 12px;text-decoration:none;border-radius:8px;font-size:15px}.sidebar a:hover{background:#e0e8f5}.sidebar .downloads{border-top:1px solid #c7d3e4;margin-top:24px;padding-top:16px;display:grid;gap:4px}.sidebar .downloads p{font-size:14px;color:#475161;margin:0 12px 8px}.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:24px}.toolbar label{display:grid;gap:4px;font-size:14px}.toolbar select{font-size:16px}section{scroll-margin-top:24px;margin-bottom:40px}section>.section-intro{color:#475161}.card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.finding{background:#fff;border:1px solid #c7d3e4;border-radius:12px;padding:20px;overflow-wrap:anywhere;align-self:start}.finding summary{font-size:17px;line-height:1.4;font-weight:650}.finding[open] summary{margin-bottom:16px}.finding p:last-child{margin-bottom:0}.finding p{font-size:15px}.finding label{display:block;border-top:1px solid #dfe5ef;margin-top:16px;padding-top:16px;font-size:14px}.action-count{color:#475161;font-size:14px}.wide{grid-column:1/-1}.muted{color:#475161;font-size:14px}.service-totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:24px 0}.service-totals>div{border-bottom:3px solid #a6bce0;padding:8px 4px}.service-totals strong{display:block;font-size:28px}.service-totals span{font-size:13px}.account-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.account-controls label{display:grid;gap:4px;font-size:14px}.account-controls label:first-child{flex:1;min-width:200px}.account-controls input{width:100%}#account-count{font-size:14px;color:#475161;margin:16px 0 8px}.table-scroll{overflow:auto;max-height:640px;border:1px solid #c7d3e4;border-radius:12px;background:white}table{border-collapse:collapse;width:100%;font-size:14px}thead{position:sticky;top:0;z-index:1;background:#eaf0fa}th,td{text-align:left;padding:16px;vertical-align:top;border-bottom:1px solid #e0e6ef}thead th{font-weight:650;white-space:nowrap}tbody th{width:18%;overflow-wrap:anywhere}td:nth-child(2){width:22%}td:nth-child(3){width:20%}td:nth-child(4){min-width:240px}.service-detail summary{color:#284f89;font-weight:600}.service-detail p{margin:12px 0;font-size:14px;overflow-wrap:anywhere}.state{display:inline-block;border-left:3px solid #a6bce0;padding-left:8px;font-weight:600}.state.unavailable{border-color:#a06925}.state.skipped,.state.not_applicable{border-color:#8b8b8b}.state.candidate{border-color:#315583}.risk-points{font-size:13px;color:#475161;margin-bottom:12px}.footer{border-top:1px solid #c7d3e4;padding-top:24px;color:#475161;font-size:14px}noscript p{padding:16px;border:1px solid #a6bce0;background:white}
+@media(max-width:1100px){.wrap{padding:24px}.layout{grid-template-columns:172px minmax(0,1fr);gap:24px}.card-grid{grid-template-columns:1fr}.metric{padding:20px}.metric strong{font-size:36px}.service-totals{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar{position:static}.sidebar nav,.sidebar .downloads{display:flex;flex-wrap:wrap}.masthead .wrap{display:block}.masthead .private-note{max-width:none;margin-top:16px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:20px}.toolbar{gap:8px}h1{font-size:32px}.service-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.table-scroll{max-height:520px}.sidebar .downloads p{width:100%}}
+@media print{body{background:white}.masthead{background:white;color:black;border-bottom:1px solid black}.masthead p{color:black}.wrap{max-width:none;padding:16px 0}.sidebar,.toolbar,.account-controls,.downloads,.action-count{display:none!important}.layout{display:block}.metrics{gap:8px}.metric{padding:12px;break-inside:avoid}.metric strong{font-size:28px}.card-grid{display:block}.finding{break-inside:avoid;margin:0 0 12px}.table-scroll{max-height:none;overflow:visible;border:0}thead{position:static;display:table-header-group}th,td{padding:8px}.service-row{break-inside:avoid}a{color:black}section{margin-bottom:24px}}
+'''
+
+SCRIPT = '''
+const sections=[...document.querySelectorAll('main section')];
+const sectionFilter=document.querySelector('#section-filter');
+function showSections(){for(const s of sections)s.hidden=sectionFilter.value!=='all'&&s.id!==sectionFilter.value;}
+sectionFilter.addEventListener('change',showSections);
+document.querySelector('nav').addEventListener('click',()=>{sectionFilter.value='all';showSections();});
+const details=[...document.querySelectorAll('details')];
+document.querySelector('#expand').addEventListener('click',()=>details.forEach(d=>d.open=true));
+document.querySelector('#collapse').addEventListener('click',()=>details.forEach(d=>d.open=false));
+const rows=[...document.querySelectorAll('.service-row')];
+const search=document.querySelector('#account-search'),statusFilter=document.querySelector('#account-status'),providerFilter=document.querySelector('#account-provider');
+function filterAccounts(){const q=search.value.trim().toLowerCase();let n=0;for(const row of rows){row.hidden=!(row.dataset.search.includes(q)&&(statusFilter.value==='all'||row.dataset.status===statusFilter.value)&&(providerFilter.value==='all'||row.dataset.provider===providerFilter.value));if(!row.hidden)n++;}document.querySelector('#account-count').textContent='Showing '+n+' of '+rows.length+' service entries';document.querySelector('#account-empty').hidden=n!==0;}
+search.addEventListener('input',filterAccounts);statusFilter.addEventListener('change',filterAccounts);providerFilter.addEventListener('change',filterAccounts);
+document.querySelector('#account-reset').addEventListener('click',()=>{search.value='';statusFilter.value='all';providerFilter.value='all';filterAccounts();});
+const actionChecks=[...document.querySelectorAll('.action-check')];
+for(const input of actionChecks)input.addEventListener('change',()=>{document.querySelector('#action-count').textContent=actionChecks.filter(c=>c.checked).length+' of '+actionChecks.length+' actions noted in this view. Notes reset when reopened; they do not verify a fix or change the score.';});
+let printState;
+window.addEventListener('beforeprint',()=>{printState={hidden:[...sections,...rows].map(el=>[el,el.hidden]),open:details.map(el=>[el,el.open]),empty:document.querySelector('#account-empty').hidden};for(const el of [...sections,...rows])el.hidden=false;for(const el of details)el.open=true;document.querySelector('#account-empty').hidden=true;});
+window.addEventListener('afterprint',()=>{if(!printState)return;for(const [el,hidden] of printState.hidden)el.hidden=hidden;for(const [el,open] of printState.open)el.open=open;document.querySelector('#account-empty').hidden=printState.empty;printState=null;});
+document.querySelector('#print').addEventListener('click',()=>window.print());
+'''
 
 def render(data):
-    sections=build(data); rendered=[]
+    sections=build(data); sites=account_rows(data); risks=risk_rows(data)
+    incidents={b['url'] for c in data['checks'] if c['kind']=='email' and c['status']=='completed' for b in c['breaches']}
+    email_checked=any(c['kind']=='email' and c['status']=='completed' for c in data['checks'])
+    score=data['personal']['score']; known=sum(r['known'] for r in risks)
+    email_sites=[s for s in sites if s['provider']=='user-scanner']
+    email_candidates=[s for s in email_sites if s['status']=='candidate']
+    email_browser=sum(s.get('method')=='visible-browser-result' for s in email_candidates)
+    unresolved=sum(s['status']=='unavailable' for s in email_sites)
+    metrics=[(str(score)+'/100' if score is not None else 'Unknown','Follow-up priority',f'{known} of 8 risk indicators known. Unknowns are not treated as safe.'),
+             (str(len(incidents)) if email_checked else 'Unknown','Reported incidents','Listed by HIBP. Original leaked files were not inspected.' if email_checked else 'No completed HIBP result. This does not establish a clean history.'),
+             (str(len(email_candidates)),'Possible email-linked accounts',str(len(email_candidates)-email_browser)+' User Scanner signals'+(' + '+str(email_browser)+' browser result.' if email_browser else '.')+' See the named email list.'),
+             (str(len(email_sites)),'Email services in scope',f'{unresolved} unavailable. All outcomes and any separate username checks are included below.')]
+    metric_html=''.join('<div class="metric"><strong>'+e(value)+'</strong><span class="label">'+e(label)+'</span><p>'+e(note)+'</p></div>' for value,label,note in metrics)
+    rendered=[]
     for i,section in enumerate(sections):
-        cards=[]
-        for row in section['items']:
-            content=''.join('<p>'+e(p)+'</p>' for p in row['paragraphs'])
-            content+=''.join('<p><a href="'+e(url,quote=True)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+e(label)+' ↗</a></p>' for label,url in row['links'])
-            if i==1:
-                content+='<label><input type="checkbox"> Action taken (temporary note; recheck to verify)</label>'
-            cards.append('<details class="finding" data-kind="'+e(row['kind'])+'" open><summary>'+e(row['title'])+'</summary>'+content+'</details>')
-        rendered.append(f'<section id="section-{i}"><h2>{e(section["title"])}</h2>'+''.join(cards)+'</section>')
-    nav='<nav aria-label="Report sections">'+''.join(f'<a href="#section-{i}">{e(s["title"])}</a>' for i,s in enumerate(sections))+'</nav>'
-    page='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Digital Exposure Audit</title><style>
-:root{color-scheme:light;font-family:system-ui,sans-serif;color:#171717;background:#eaf0fa}*{box-sizing:border-box}body{max-width:880px;margin:0 auto;padding:32px 24px;line-height:1.6}h1{font-size:32px;margin:0 0 8px}h2{font-size:24px;margin:0 0 16px}p{margin:8px 0 16px}a{color:#254d84;overflow-wrap:anywhere}header{margin-bottom:24px}nav{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}nav a{padding:8px;background:#fff;border-radius:4px}section{margin:32px 0;scroll-margin-top:16px}.finding{background:#fff;border:1px solid #a6bce0;border-radius:8px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}.finding[hidden]{display:none}summary{cursor:pointer;font-weight:650;font-size:18px}button,select{font:inherit;border:1px solid #617391;border-radius:4px;padding:8px 12px;background:white;color:#171717;cursor:pointer}.controls{display:flex;gap:12px;flex-wrap:wrap}a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #315583;outline-offset:3px}.muted{color:#475161}@media(max-width:480px){body{padding:24px 16px}h1{font-size:28px}h2{font-size:22px}}@media print{body{background:white;color:black;padding:0}.controls,nav{display:none}details{break-inside:avoid}a{color:black}}
-</style></head><body><header><p class="muted">PRIVATE SELF-AUDIT · BETA</p><h1>Digital Exposure Audit</h1><p>The PDF and text report contain the same findings. This dashboard is an optional companion.</p></header><div class="controls"><label>Show <select id="filter"><option value="all">All report sections</option><option value="email">Breach findings</option><option value="account">Account list</option><option value="search">Exact searches</option></select></label><button id="expand">Expand all</button><button id="collapse">Collapse all</button><button id="print">Print / Save PDF</button></div>'''+nav+''.join(rendered)+'''<script>
-const cards=[...document.querySelectorAll('.finding')];document.querySelector('#filter').onchange=event=>{const v=event.target.value;for(const c of cards)c.hidden=v!=='all'&&c.dataset.kind!==v;for(const s of document.querySelectorAll('section'))s.hidden=![...s.querySelectorAll('.finding')].some(c=>!c.hidden);};document.querySelector('#expand').onclick=()=>cards.forEach(c=>c.open=true);document.querySelector('#collapse').onclick=()=>cards.forEach(c=>c.open=false);document.querySelector('#print').onclick=()=>window.print();document.querySelector('nav').onclick=()=>{document.querySelector('#filter').value='all';cards.forEach(c=>c.hidden=false);document.querySelectorAll('section').forEach(s=>s.hidden=false);};
-</script></body></html>'''
+        if i==3: content=service_table(data)
+        else:
+            cards=[]
+            for j,row in enumerate(section['items']):
+                body=''.join('<p>'+e(p)+'</p>' for p in row['paragraphs'])
+                body+=''.join('<p>'+link(label,url)+'</p>' for label,url in row['links'])
+                if i==1:body+='<label><input class="action-check" type="checkbox"> Action noted — recheck to verify the fix</label>'
+                if i==6:body='<p class="risk-points">'+('Assessed' if risks[j]['known'] else 'Unknown')+' · '+str(risks[j]['points'])+' points added</p>'+body
+                opened=' open' if i in (1,5,6,8) else ''
+                cards.append('<details class="finding'+(' wide' if i in (0,7) else '')+'" data-kind="'+e(row['kind'])+'"'+opened+'><summary>'+e(row['title'])+'</summary>'+body+'</details>')
+            content='<div class="card-grid">'+''.join(cards)+'</div>'
+        if i==1:content='<p class="action-count" id="action-count" role="status">0 of '+str(len(section['items']))+' actions noted in this view. Notes reset when reopened; they do not verify a fix or change the score.</p>'+content
+        title='All account checks — every service and outcome' if i==3 else section['title']
+        rendered.append('<section id="section-'+str(i)+'"><h2>'+e(title)+'</h2>'+content+'</section>')
+    rendered.insert(1,rendered.pop())
+    rendered.insert(1,'<section id="email-accounts"><h2>Accounts linked to your email — possible matches</h2>'+email_accounts(data)+'</section>')
+    nav='<nav aria-label="Report sections">'+''.join('<a href="#'+anchor+'">'+e(label)+'</a>' for anchor,label in NAV)+'</nav>'
+    downloads='<div class="downloads"><p>Optional downloads</p>'+download('Account checklist CSV','accounts.csv',account_csv(data),'text/csv')+download('Full report text','audit-report.txt',plain_text(sections),'text/plain')+download('Results JSON','findings.json',json.dumps(data,indent=2),'application/json')+'</div>'
+    options='<option value="all">All dashboard sections</option>'+''.join('<option value="'+anchor+'">'+e(label)+'</option>' for anchor,label in NAV)
+    page='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Digital Exposure Audit</title><style>'''+CSS+'''</style></head><body><header class="masthead"><div class="wrap"><div><h1>Digital Exposure Audit</h1><p>Your findings, sources and next steps — in one dashboard.</p></div><p class="private-note">Private audit · Public-beta software<br>Keep this file private. It contains your account signals and search queries.</p></div></header><div class="wrap"><div class="metrics">'''+metric_html+'''</div><div class="layout"><aside class="sidebar">'''+nav+downloads+'''</aside><main><div class="toolbar"><label>Show section<select id="section-filter">'''+options+'''</select></label><button type="button" id="expand">Expand all details</button><button type="button" id="collapse">Collapse all details</button><button type="button" id="print">Print full report</button></div><noscript><p>All recorded results are included below. Enable JavaScript for filters; the content and download links work without it.</p></noscript>'''+''.join(rendered)+'''<footer class="footer"><p>Audit snapshot: '''+e(display_time(data['created_at']))+'''. Each check retains its own observation time. Opening or reformatting this file does not run a new scan.</p><p>This HTML file works on its own, without a server, login or external assets. Filters and action notes run locally. Opening a source link contacts that website. A scan is not anonymous: providers may receive the queried identifier and connection details.</p></footer></main></div></div><script>'''+SCRIPT+'''</script></body></html>'''
     return page,markdown([dict(title='Appropriate actions to take',items=sections[1]['items'])])
+
+def main():
+    import argparse
+    from live_audit import private_write
+    parser=argparse.ArgumentParser(description='Reformat an existing private findings.json as a complete HTML dashboard. No new scan is performed.')
+    parser.add_argument('findings',type=Path);parser.add_argument('output',type=Path)
+    args=parser.parse_args()
+    try:
+        if args.findings.stat().st_size>10_000_000:raise ValueError('Input too large')
+        data=json.loads(args.findings.read_text())
+        if data.get('schema_version')!=1:raise ValueError('Unsupported findings')
+        page,_=render(data)
+        args.output.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        private_write(args.output,page)
+    except (OSError,ValueError,TypeError,KeyError):parser.exit(2,'Invalid findings or existing output. Use a new private HTML path.\n')
+    print('Complete dashboard saved. Existing observation times retained; no scan performed.')
+
+if __name__=='__main__':main()

@@ -1,5 +1,17 @@
 # Live validation record
 
+## 13 December 2026 dashboard output update
+
+HTML is again the default deliverable. This presentation change reused the existing authorised findings; no provider scan or browser account lookup was repeated and observation times were preserved. The single HTML file includes all 682 recorded service entries, sources, earlier failed attempts, searches, risk indicators, actions and limitations.
+
+The desktop local web preview was exercised in the Codex browser. Status and tool filters reconciled to 158 unavailable services, 38 unavailable email services, 54 possible account signals and 9 possible email accounts. Search, empty states, reset, section navigation, detail expansion and temporary action notes worked. Action notes did not alter risk scores. The desktop layout was reviewed and had no page-wide horizontal overflow.
+
+The embedded CSV was decoded and verified to contain all 682 data rows; embedded JSON matched the original saved findings. A browser download-event wait did not complete, so an actual saved download is not claimed. The browser tool blocks local-file URLs: direct file opening on a PC and browser printing were not tested. The HTML contains its scripts, styles, data and exports without external asset dependencies.
+
+The updated regression suite passes 82 Python and 12 JavaScript tests. The original 25 legacy tests remain unchanged. Dashboard tests cover complete outcome retention, separation of email and username account counts, embedded export contents, escaping, private permissions and regeneration of an older snapshot without changing observations. A dedicated email-account section was visually verified with eight User Scanner signals plus one retained browser observation; no username match appears in that list. Email-only scope already omits Sherlock, and the skill instructions now make that choice explicit. Scanner integration results below remain the earlier live tests, not newly refreshed checks.
+
+The password guidance section was visually checked with six password-category incident reports plus the current-password status and optional local-check instructions. Public HIBP descriptions for LinkedIn, Zynga, Collection #1, Exploit.In, Onliner Spambot, Synthient and Pwned Passwords were read again for format and action guidance. Hash formats are named where the source establishes them; individual password values and current exposure remain unknown. No owner password was supplied, entered, retrieved or checked. A regression test verifies that incident guidance does not invent a current-password result or change the audit data.
+
 ## 13 December 2026 repair
 
 The full workflow was installed and exercised from an isolated copy of only `skills/digital-exposure-audit` on macOS, using Python 3.12 and pinned Sherlock 0.16.2, User Scanner 1.5.2.7 and ReportLab 5.1.3. The source requires no developer-local paths, repository-root requirements file or global scanner installation. This is a public beta, not a new version tag or GitHub Release.

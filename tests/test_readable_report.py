@@ -62,11 +62,16 @@ class ReadableTests(unittest.TestCase):
     def test_markdown_cannot_embed_remote_image(self):
         text=rr.markdown([dict(title='Title',items=[rr.item('![remote](https://bad.invalid/x)', '<script>bad</script>')])])
         self.assertNotIn('![remote]',text);self.assertNotIn('<script>',text)
-    def test_plain_outputs_default_no_html(self):
+    def test_default_dashboard_with_readable_exports(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)/'output';a.run(self.scope,out,[],False)
             for name in ('audit-report.txt','audit-report.md','accounts.csv','findings.json','remediation.md'):
                 self.assertTrue((out/name).is_file());self.assertEqual(stat.S_IMODE((out/name).stat().st_mode),0o600)
+            self.assertTrue((out/'dashboard.html').exists())
+    def test_explicit_no_html_keeps_readable_exports(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/'output';a.run(self.scope,out,[],False,html=False)
+            self.assertTrue((out/'audit-report.txt').is_file())
             self.assertFalse((out/'dashboard.html').exists())
     def test_pdf_missing_keeps_readable_report(self):
         with tempfile.TemporaryDirectory() as d,patch('readable_report.write_pdf',side_effect=ImportError('missing')):

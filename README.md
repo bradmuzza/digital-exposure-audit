@@ -1,6 +1,6 @@
 # Digital Exposure Audit
 
-A public-beta skill for authorised self-audits in **Codex and Claude Code**. It runs the real Sherlock and User Scanner tools, adds available browser breach checks and public searches, and produces private PDF/text reports with an account checklist and appropriate actions. No Docker or user-supplied API keys are required.
+A public-beta skill for authorised self-audits in **Codex and Claude Code**. It runs the real Sherlock and User Scanner tools, adds available browser breach checks and public searches, and produces a complete private HTML dashboard with every service outcome and appropriate actions. No Docker or user-supplied API keys are required.
 
 ## Install
 
@@ -17,9 +17,11 @@ Codex can also install directly when asked:
 
 Ask either assistant:
 
-> Run Digital Exposure Audit on my own email and usernames. Use the full normal scans without notification-sending checks. Show the accounts found, all skipped or failed checks, exact searches and appropriate actions. Give me PDF and text reports.
+> Run Digital Exposure Audit on my own email and usernames. Use the full normal scans without notification-sending checks. Give me a complete HTML dashboard with all account outcomes, sources, skipped or failed checks, exact searches, risk indicators and appropriate actions.
 
 The assistant collects identifiers and authorisation once, or reuses what you already supplied. The skill folder is self-contained: it does not depend on files elsewhere in this repository, this developer's computer or a globally installed scanner. Restart the host if the skill does not appear. See the official [Codex skill locations](https://developers.openai.com/codex/skills) and [Claude Code skill documentation](https://code.claude.com/docs/en/skills).
+
+For an email-only audit, leave `usernames` absent or empty. **Sherlock runs only when username discovery is requested and usernames are explicitly supplied.** User Scanner handles email account discovery. The dashboard gives email-linked accounts their own named list and count; username matches are never added to that count. A complete total of accounts cannot be established from public responses alone.
 
 ## Automatic tool setup
 
@@ -38,7 +40,7 @@ python3 scripts/audit.py --prepare private/audit-tools
 python3 scripts/audit.py --doctor
 ```
 
-A synthetic minimal scope is `{"self_audit":true,"emails":["owner@example.com"],"usernames":["my_public_handle"]}`. Replace it with your own identifiers privately. Never provide a password. `--plan` creates the browser/search task list without running scanners. `--offline` builds reports only. `--html` adds an optional interactive companion; the default deliverables are readable files.
+A synthetic minimal scope is `{"self_audit":true,"emails":["owner@example.com"],"usernames":["my_public_handle"]}`. Replace it with your own identifiers privately. Never provide a password. `--plan` creates the browser/search task list without running scanners. `--offline` builds outputs only. HTML is the main output by default; `--no-html` requests supporting reports only. The older `--html` flag still works.
 
 ## Full coverage, with individual outcomes
 
@@ -56,12 +58,23 @@ The host assistant supplies browser/search observations using its available tool
 
 ## Outputs you can read
 
+- **`dashboard.html`: the main output.** Open it on a PC in a browser. It contains all findings, all service outcomes, exact queries, sources, risk indicators, planned checks and appropriate actions. Filter the complete account table by service/reason, result and tool. It is one self-contained file with embedded CSV/text/JSON downloads; no server, login or external assets are required.
 - `audit-summary.pdf` / `.txt` / `.md`: short reading copy, actions and coverage.
 - `audit-report.pdf` / `.txt` / `.md`: incident explanations, exact searches, sources and all eight risk indicators.
 - `accounts.csv` and `account-checks.txt`: every service, including possible accounts, no signal, skipped notification checks, invalid usernames and failures with reasons.
 - `findings.json`: private machine-readable observations and scoring inputs.
 
 The assistant also gives the main findings directly in chat. Scores prioritise follow-up; they are not a probability of compromise. A tool match adds no risk points until there is evidence for an actual risk indicator. Account ownership is never inferred from a username or registration signal alone.
+
+To change the presentation of an existing audit without scanning again:
+
+```sh
+python3 scripts/live_dashboard.py private/audit/findings.json private/new-dashboard.html
+```
+
+The original snapshot and observation times are retained. Browser action checkboxes are temporary notes, not verified fixes, and never change the risk score. Deliver the HTML file itself; a temporary localhost preview is not required for viewing it later.
+
+The **Passwords and changes** section explains password-related incident reports, known formats such as password hashes, and which old or reused passwords to replace. Email results do not reveal actual passwords or prove that a current password is exposed. The optional local helper checks one owner-entered password using a short hash prefix; only its status belongs in the audit, never the password itself.
 
 ## Privacy
 

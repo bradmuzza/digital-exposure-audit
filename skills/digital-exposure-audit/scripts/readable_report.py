@@ -1,4 +1,4 @@
-"""One plain-language report model shared by chat, text, PDF and optional HTML."""
+"""One plain-language report model shared by the dashboard, chat, text and PDF."""
 import csv
 from datetime import datetime
 from html import escape
@@ -114,6 +114,40 @@ def actions(data):
         out.append(item('Owned-system review: '+f['title'],f['action']))
     return out or [item('Keep the unknowns in view','Review the named unknown indicators below. No identified issue in this limited audit is not a complete security assessment.')]
 
+def password_guidance(data):
+    """Incident categories never establish which current password is exposed."""
+    status=data['personal_inputs']['password']
+    current={'unchecked':'Your current passwords have not been checked. An email breach listing does not establish that a password you still use is exposed.',
+             'found':'You reported that a locally checked password was found in the breached-password collection. Replace it everywhere you still use it; the lookup does not identify which email or service used it.',
+             'not_found':'You reported that a checked password was not found in the collection. This does not prove it is strong, unique or safe.'}[status]
+    items=[item('What we know about passwords',current,
+        'The email lookup does not reveal your actual old password, its length or its characters. Password data categories describe the incident; not every listed person necessarily had the same information exposed.')]
+    incidents={b['url']:b for c in data['checks'] if c['kind']=='email' and c['status']=='completed' for b in c['breaches']
+               if {v.casefold() for v in b['data_classes']} & {'passwords','password hints','security questions and answers'}}
+    # Formats checked against the linked public HIBP incident pages on 2026-12-13.
+    formats={'LinkedIn':('Password hashes (unsalted SHA-1). HIBP reports that many were cracked. A hash is a password fingerprint; attackers can try guesses against it.',
+                        'If you still use the password you had on LinkedIn at the time of the 2012 breach, replace it on LinkedIn and everywhere else you reused it. If it was already replaced with a unique password, this historic listing alone does not show that the replacement leaked.'),
+             'Zynga':('Password hashes (salted SHA-1). These are password fingerprints with an added value; their presence is not proof that your particular password was recovered.',
+                      'If you still use the password from the affected Zynga account in 2019, change it there and on any other account using the same password. Use the official game or account settings.')}
+    collections={'Collection1','ExploitIn','OnlinerSpambot','SynthientCredentialStuffingThreatData'}
+    for b in incidents.values():
+        slug=urlsplit(b['url']).path.rsplit('/',1)[-1]
+        form,action=formats.get(slug,('Passwords or related login information were reported. The exact storage format was not established by this audit.',
+            'Review the linked incident and replace any affected password you still use, including on other accounts where you reused it.'))
+        if slug in collections:
+            form='A collection containing email/password pairs, rather than a single service account. The exact format of your individual record is not available from this lookup.'
+            action='There is no account named after this collection to reset. Review reused or exposed passwords privately in your password manager, prioritising your email account. Replace any affected password still in use wherever it was reused.'
+        items.append(item(b['title'],'What the source reports: '+form,'What to change: '+action,
+            'This does not reveal your password or establish that your current password is exposed.',links=[('Read the password-related incident report',b['url'])]))
+    if not incidents:
+        items.append(item('No password-related incident detail available','The completed email results contain no reported password category, or no email result was available. A password check remains a separate assessment.'))
+    items.append(item('Optional: check a password you still use privately',
+        'In your own trusted terminal, from the installed skill folder, run: python3 scripts/password_check.py (Windows: py -3 scripts/password_check.py). Enter the password only into its hidden prompt. Do not paste it into this chat or the HTML dashboard.',
+        'The helper computes a fingerprint locally, sends only its first five characters to Pwned Passwords, and compares the response locally. It does not send the actual password, full fingerprint or email; the provider can still see connection metadata.',
+        'If the result is found, replace that password everywhere it is still used. If it is not_found, keep checking uniqueness and account protection. Share only found, not_found or unchecked if you want the report updated.',
+        links=[('How the private password lookup works','https://haveibeenpwned.com/Passwords')]))
+    return items
+
 def build(data):
     checks=data['checks']; p=data['personal']; counts={s:sum(c['status']==s for c in checks) for s in ('completed','partial','unavailable','skipped')}
     risk=risk_rows(data); sites=account_rows(data)
@@ -197,6 +231,7 @@ def build(data):
        'Private scope, results and account lists must stay out of public bug reports and GitHub commits.'))
     if data.get('validation_gaps'): optional.append(item('Observations rejected',f"{len(data['validation_gaps'])} invalid, duplicate or stale observations were ignored. Corresponding missing checks remain unavailable."))
     sections.append(dict(title='Not included, limits and testing status',items=optional))
+    sections.append(dict(title='Passwords — what was reported and what to change',items=password_guidance(data)))
     return sections
 
 def md_escape(value):

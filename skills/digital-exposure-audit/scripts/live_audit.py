@@ -262,7 +262,7 @@ def private_write(path,content):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,'w',encoding='utf-8') as f: f.write(content)
 
-def run(scope,output,receipts=(),run_sherlock=True,html=False,browser_observations=()):
+def run(scope,output,receipts=(),run_sherlock=True,html=True,browser_observations=()):
     p=plan(scope); receipts=list(receipts)
     if Path(output).exists(): raise ValueError('Output already exists')
     known={r.get('check_id') for r in receipts if isinstance(r,dict)}
@@ -303,7 +303,10 @@ def main():
     parser.add_argument('scope',type=Path);parser.add_argument('output',type=Path)
     parser.add_argument('--plan',action='store_true');parser.add_argument('--evidence',type=Path)
     parser.add_argument('--offline',action='store_true')
-    parser.add_argument('--html',action='store_true',help='Also create the optional interactive HTML dashboard')
+    format_options=parser.add_mutually_exclusive_group()
+    format_options.add_argument('--html',dest='html',action='store_true',help='Create the complete interactive HTML dashboard (default)')
+    format_options.add_argument('--no-html',dest='html',action='store_false',help='Create PDF/text exports without a dashboard')
+    parser.set_defaults(html=True)
     parser.add_argument('--browser-evidence',type=Path,help='Private, observed site-level browser fallbacks')
     args=parser.parse_args()
     try:
@@ -318,6 +321,6 @@ def main():
             run(scope,args.output,results,not args.offline,args.html,observations)
     except (ValueError,TypeError,KeyError,OSError):
         parser.exit(2,'Invalid input or existing output. Use a fresh private path.\n')
-    print('Audit plan saved.' if args.plan else 'Readable audit report saved; unavailable checks remain unknown.')
+    print('Audit plan saved.' if args.plan else 'Audit dashboard and reports saved; unavailable checks remain unknown.' if args.html else 'Readable audit reports saved; unavailable checks remain unknown.')
 
 if __name__=='__main__': main()
