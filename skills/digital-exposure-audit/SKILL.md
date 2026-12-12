@@ -1,46 +1,45 @@
 ---
 name: digital-exposure-audit
-description: Run an authorised self-audit of email breach history, public username matches and search visibility, with readable PDF, text and chat reports, a possible-account list, transparent risk scores and appropriate actions. Retains local password checking and owner-side backend review.
+description: Run an authorised self-audit with full Sherlock username discovery, User Scanner email account checks, browser breach history and public searches. Produce private PDF/text reports with account lists, verified source observations, risk indicators and appropriate actions.
 ---
 
 # Digital Exposure Audit
 
-## One intake, then complete the audit
+## One intake
 
-Reuse identifiers and authorisation already supplied in this conversation or an explicitly referenced prior audit. Otherwise collect scope in one bundled request: own email address(es), known usernames, optional owned domains, and self-audit authorisation. Existing authorisation does not require reconfirmation. Omitted optional controls remain unknown. Never request plaintext passwords, password hashes, authentication codes for storage, or API keys. Do not infer usernames from an email local part.
+Reuse identifiers and self-audit permission already supplied. Otherwise collect own email addresses, known usernames, optional owned domains and authorisation in one request. Explain that the full email scan sends the queried email to services; notification-sending checks stay disabled. Do not infer usernames from email addresses or ask for passwords, API keys or repeated permission. Omitted owner-side controls remain unknown. Read [privacy](references/privacy.md) when explaining traceability.
 
-Save one private scope JSON; see [execution](references/execution.md). Run the plan, then execute each planned check using the environment's supported tools. Do not ask the user to operate normal checks that the host can perform. Missing browser, search, dependencies, provider verification, blocked sites and timeouts become unavailable check records; continue the remaining checks and produce the readable report. Never bypass a challenge or collect leaked records.
+Save one private scope JSON. Use paths relative to this installed skill folder, not the current project or repository root. Resolve the script paths from this SKILL.md location. The skill is self-contained and follows the standard Codex/Claude Code skill format.
 
-## Local dependencies
+## Run the actual tools
 
-The portable skill works without repository-root files. Create a private virtual environment and install the tested optional packages there:
+Use the portable launcher, which prepares a private virtual environment with pinned dependencies when necessary:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install sherlock-project==0.16.2 user-scanner==1.5.2.7 reportlab==5.1.3
+python3 /path/to/this/skill/scripts/audit.py private/scope.json private/plan.json --plan
+python3 /path/to/this/skill/scripts/audit.py private/scope.json private/audit --evidence private/receipts.json
 ```
 
-Use that Python for `scripts/live_audit.py`. On Windows use `.venv\Scripts\python.exe`. If installation is unavailable, continue with browser/search receipts and plain-text reporting; list scanner/PDF limitations. No API keys or Docker are needed.
+On Windows use `py -3`. For setup diagnosis, `scripts/audit.py --doctor` checks the current interpreter; `--prepare private/tools` installs and verifies the pinned tools. If network or installation is unavailable, record that limitation and use `--offline` to produce a partial report from available observations.
 
-## Live checks
+- **User Scanner:** runs the full terminal workflow: 220 email-service modules in the pinned version. Do not reintroduce a five-site limit. `--allow-loud`, recursive cross-scanning, aliases and proxy rotation are not enabled. Upstream notification-capable checks are explicitly skipped. See [account discovery](references/account-discovery.md).
+- **Sherlock:** runs all 462 bundled public-site definitions with upstream's ordinary NSFW exclusions. Do not add a four-site limit. Keep invalid username formats separate from access errors. A 403 or rate-limit response is unknown even when upstream says “not found.”
+- **Email breach history:** use the official HIBP page through the host's supported browser. `scripts/browser_checks.js` collects visible count/cards. Opening a URL alone is not a completed check. Follow [provider access](references/providers.md). If the host has no browser, record unavailable; scanners and reports still run.
+- **Public searches:** execute planned exact email, PDF, XLSX, username and owned-domain queries through the host's native search. Preserve exact private queries and returned links. Read public source pages before marking them verified; zero results do not establish absence. Follow [search review](references/search-review.md).
+- **Browser supplementation:** for an unavailable Instagram result, inspect the official public profile using `scripts/site_browser_checks.js`; retain the failed CLI attempt. `--browser-evidence` imports scoped, timestamped observations. Do not submit login/Continue, recovery or signup forms to discover accounts: they can send emails. An already observed explicit account page may be recorded without repeating the action. See [execution](references/execution.md).
 
-- **Email:** use the official HIBP website through the host browser. Load `scripts/browser_checks.js` into the supported browser runtime and call `exposureBrowser.collectHibp(tab, plan, check)` on a fresh tab. The helper submits the authorised address, waits for visible results and extracts incident names, source links and data categories. Opening a page is not a completed check. Use the host's browser policy; do not replace its supported runtime with another automation framework. Read [providers](references/providers.md) before first use. If helpers cannot be loaded, perform the same visible interactions with the native browser tool and create the same receipt from observed data.
-- **Public visibility:** automatically execute the planned quoted identifier, PDF/XLSX and owned-domain queries using the host's native web search. Batch queries within host limits. Read [search review](references/search-review.md). Preserve result URLs privately; validate relevant public source pages before calling a finding source-verified. Empty search results do not establish absence of exposure.
-- **Usernames:** `scripts/live_audit.py` runs the installed Sherlock CLI automatically for explicitly supplied usernames. It limits the default set to GitHub, Reddit, Instagram and YouTube, uses local site definitions and a timeout, parses CSV, and records each site's outcome. Matches are unverified candidates, not account ownership proof or risk by themselves. Missing dependencies never stop the report.
-- **Email account discovery:** use the pinned User Scanner adapter for the five reviewed services. Read [account discovery](references/account-discovery.md). Explain the service list during the single intake; reuse existing self-audit authorisation. Set `account_discovery: false` if excluded. A registration signal is a possible account, never confirmed ownership. Do not run the full upstream catalogue or notifying modules.
-- **Passwords:** preserve `scripts/password_check.py`. The owner runs this independently in a trusted local terminal, outside the assistant, and shares only found/not_found/unchecked. Never enter real passwords in an agent terminal. Do not block the audit waiting for this optional check.
-- **Inventory and backend:** retain aggregate account inventory and [owner-side review](references/backend-review.md). Run no active scan without explicit asset scope. Do not silently infer ownership or successful security tests.
+A successful tool process can still contain unavailable sites. Report both facts. Never mark all sites successful from exit code zero. Do not bypass CAPTCHAs, retrieve leaked credentials or open private account records.
 
-## Finish and verify
+## Explain and deliver
 
-Use `scripts/live_audit.py scope.json private/output --evidence private/receipts.json` to combine browser/search receipts and run Sherlock and User Scanner. Default outputs are PDF (when ReportLab is installed), Markdown, plain text, account CSV, remediation and private JSON. HTML is optional via `--html`; do not make a loopback HTML page the sole deliverable. Give the key results and actions directly in chat and attach the readable files so the user can read them on a phone. Never claim device testing that was not performed.
+Default output is PDF, Markdown, plain text, account CSV and private JSON. Give a concise chat summary and the readable files. HTML is optional with `--html`; never make a loopback dashboard the only deliverable. `accounts.csv` and `account-checks.txt` contain every site and reason; the reading copies focus on actionable findings.
 
-Explain each finding in plain language: what was found, where this audit observed it, the reported original source type, information categories, source link, time and limitations. Say “HIBP reports a list of stolen email/password pairs” when supported; never invent a spreadsheet, data dump inspection or current password exposure. Distinguish verification of a provider response from verification of the underlying incident. Unknown incident origins stay unknown.
+Explain what was found, where this audit observed it, the reported original source type, information categories, source link and limitations. A HIBP listing is not inspection of a leaked spreadsheet or proof that a current password is exposed. Unknown origins stay unknown. Tool account signals are possible matches, never confirmed ownership or risk points by themselves.
 
-Show the exact search queries and returned results, including zero hits, and which source pages were actually verified. Name every planned check and its result; show site-level partial failures and why. List all eight risk indicators, what is known or unknown, source and points. Keep unplanned modules separate from failed checks. Include appropriate actions with when they apply, practical steps and how to confirm completion. Account candidates add no risk points and do not populate the owner-confirmed inventory.
+Show all planned checks, actual site counts, failures, intentional skips and invalid username formats. List all eight risk indicators with known/unknown status, evidence, points and the next step. Include appropriate actions, when they apply and how to confirm completion. Verify PDF text/layout and, when requested, dashboard controls. Do not claim platform/device testing that did not occur.
 
-Invalid or stale observations are rejected and listed as gaps. Test PDF text completeness and visually inspect pages; if HTML was requested, verify filters and expand/collapse through the host browser. Do not publish identifiers, private reports or receipts. The source publication allowlist and current live-test fingerprint gate remain mandatory; no release claim based solely on mocked tests.
+## Existing optional features
 
-Legacy offline `scripts/report.py`, `scripts/dashboard.py` and `scripts/run_audit.py` interfaces remain available. Their owner-reported inputs remain distinct from live provider evidence. New live workflow requires host browser and web-search capabilities; it is an agent skill, not a standalone unattended breach API.
+Preserve the legacy `password_check.py`, `report.py`, `dashboard.py` and `run_audit.py` interfaces. The owner runs password checks independently in a trusted terminal and shares only found/not_found/unchecked. Retain aggregate account inventory, MFA/password-reuse assessments and [owner-side backend review](references/backend-review.md). No active backend scan without explicit asset scope.
 
-Start with `audit-summary.pdf` or `audit-summary.txt` for a shorter reading copy. `audit-report.pdf` and its text/Markdown equivalents contain the detailed findings and sources. The account checklist is `accounts.csv`.
+Keep scope, receipts and reports private. Publication requires the source allowlist and current live-test fingerprint. Retest changed integrations before publishing; mocked tests alone do not establish a working live integration.

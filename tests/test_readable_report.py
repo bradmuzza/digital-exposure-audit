@@ -95,14 +95,14 @@ class ScannerTests(unittest.TestCase):
     def test_timeout_all_sites_still_listed(self):
         def timeout(*args,**kw):raise subprocess.TimeoutExpired('scanner',35)
         rows=scanner.scan('fictional@example.invalid',timeout)
-        self.assertEqual(len(rows),5);self.assertTrue(all(r['status']=='unavailable' for r in rows))
+        self.assertEqual(len(rows),len(scanner.FULL_SITES));self.assertTrue(all(r['status']=='unavailable' for r in rows))
     def test_fixed_modules_and_stdin_not_commandline(self):
         called=[]
         def execute(args,**kw):
             self.assertNotIn('fictional@example.invalid',' '.join(args));self.assertNotIn('shell',kw)
             request=json.loads(kw['input']);called.append(request['site'])
             return subprocess.CompletedProcess(args,0,json.dumps(scanner.outcome(request['site'],'not_found','No signal')),'')
-        self.assertEqual(len(scanner.scan('fictional@example.invalid',execute)),5)
+        self.assertEqual(len(scanner.scan_selected('fictional@example.invalid',execute)),5)
         self.assertEqual(set(called),set(scanner.MODULES))
 
 if __name__=='__main__':unittest.main()

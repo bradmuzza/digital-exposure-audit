@@ -43,7 +43,7 @@ RISK_NEXT = {
 }
 
 STATUS = {'completed':'Completed', 'partial':'Partly completed', 'unavailable':'Could not complete', 'skipped':'Skipped',
-          'candidate':'Possible account - confirm ownership', 'not_found':'No match returned'}
+          'not_applicable':'Not applicable to this username', 'candidate':'Possible account - confirm ownership', 'not_found':'No match returned'}
 
 def display_time(value):
     try:
@@ -73,7 +73,7 @@ def risk_rows(data):
     return rows
 
 def account_rows(data):
-    return [dict(s, provider=c['provider'], check_id=c['check_id'], observed_at=c['observed_at'])
+    return [dict(s, provider=c['provider'], check_id=c['check_id'], observed_at=s.get('observed_at',c['observed_at']))
             for c in data['checks'] if c['kind'] in ('username','account') for s in c.get('sites',[])]
 
 def actions(data):
@@ -145,11 +145,14 @@ def build(data):
     sections.append(dict(title='What was found and where it came from',items=findings))
     account_items=[]
     for s in sites:
+        if s['status']!='candidate': continue
         source='User Scanner email registration check' if s['provider']=='user-scanner' else 'Sherlock public username check'
+        if s.get('method')=='visible-browser-result': source='Official browser observation after '+s['provider']
         account_items.append(item(s['site']+' - '+STATUS[s['status']],
-           'Source: '+source+'. '+s['reason'], 'Observed: '+display_time(s['observed_at'])+'. Check reference: '+s['check_id']+'.',
-           'Ownership: not confirmed. This result adds no risk points.',
+           'Source: '+source+'. '+s['reason'], ('Browser evidence recorded: ' if s.get('method')=='visible-browser-result' else 'Observed: ')+display_time(s['observed_at'])+'. Check reference: '+s['check_id']+'.',
+           ('Earlier tool attempt: '+s['previous_reason']) if s.get('previous_reason') else 'Ownership: not confirmed. This result adds no risk points.',
            links=[('Open the official service or public profile',s['url'])] if s['url'] else [],kind='account'))
+    account_items.insert(0,item('Read the account signals with care', 'Only possible accounts are listed here. User Scanner registration responses and Sherlock username matches can be false positives; none proves ownership.', 'Every checked, skipped, invalid and unavailable service is listed with its reason in accounts.csv and account-checks.txt. Those files are part of this private report.'))
     sections.append(dict(title='Account list - possible, not confirmed',items=account_items or [item('No account outcomes available','The planned checks below explain which account tools were unavailable or not requested.')]))
     search_items=[]
     for c in searches:
@@ -172,8 +175,10 @@ def build(data):
         if c['kind']=='search' and c['status']=='completed': detail=f"{len(c['results'])} search results returned."
         paragraphs=['Planned: '+c['purpose'], 'Outcome: '+STATUS[c['status']]+'. '+detail,
            'Provider: '+c['provider']+'. Observed: '+display_time(c['observed_at'])+'. Reference: '+c['check_id']+'.']
-        for s in c.get('sites',[]): paragraphs.append(s['site']+': '+STATUS[s['status']]+'. '+s['reason'])
-        if c['status']!='completed': paragraphs.append('Next: retry the unavailable sites later or review the official service manually. The rest of the audit remains usable.')
+        if c.get('sites'):
+            counts=site_counts(c['sites'])
+            paragraphs.append('Service outcomes: '+counts+'. Full names and reasons: accounts.csv and account-checks.txt.')
+        if c['status']!='completed': paragraphs.append('Next: use the full account checklist to review unavailable services individually. Do not repeatedly retry blocks. Skipped notification checks and invalid username formats are explained separately.')
         coverage.append(item(c['name'],*paragraphs))
     sections.append(dict(title='What was planned, completed or unavailable',items=coverage or [item('No live checks planned','This scope contains no identifiers for live checks.')]))
     sections.append(dict(title='All eight risk indicators',items=[item(r['title'],
@@ -187,7 +192,7 @@ def build(data):
     optional.append(item('Owned-system security review', 'No applicable backend checks in this scope.' if not backend['applicable'] else
         f"Owner-reported backend score: {backend['score']}; {backend['completed']} of {backend['applicable']} applicable checks known. No active security scan was performed."))
     optional.append(item('Limits and beta testing',data['email_result_limit'],
-       'Live integrations were exercised in Codex on macOS. Other assistant hosts and actual iPhone viewing have not been device-tested. PDF and text do not need the local dashboard server.',
+       'The full terminal workflow and a clean skill-folder installation were exercised on macOS in Codex. Actual Claude Code execution, Windows installation and physical iPhone viewing remain untested. PDF and text need no local dashboard server.',
        'Unknown indicators add no points; they are not treated as safe. Scores are capped at 100. Candidates and ordinary search visibility add no points.',
        'Private scope, results and account lists must stay out of public bug reports and GitHub commits.'))
     if data.get('validation_gaps'): optional.append(item('Observations rejected',f"{len(data['validation_gaps'])} invalid, duplicate or stale observations were ignored. Corresponding missing checks remain unavailable."))
@@ -219,16 +224,18 @@ def summary(data):
     sections.append(dict(title='Every planned check',items=[item(c['name']+' - '+STATUS[c['status']],
         'Reference: '+c['check_id']+'. '+('Exact query: '+c['query']+'. ' if 'query' in c else '')+
         (str(len(c['results']))+' results returned; '+str(sum(h['verification']=='source_verified' for h in c['results']))+' source pages verified. Host search, not a direct Google search.' if 'results' in c else
-         str(c['count'])+' incident listings returned by HIBP.' if 'count' in c else c.get('reason','No observation.')))
+         str(c['count'])+' incident listings returned by HIBP.' if 'count' in c else c.get('reason','No observation.'))+
+        (' Service outcomes: '+site_counts(c['sites'])+'. Names and reasons: account-checks.txt.' if c.get('sites') else ''))
         for c in data['checks']]))
     sections.append(dict(title='Account checklist',items=[item('Signals from each attempted service',
-        *[s['site']+' ('+s['provider']+'): '+STATUS[s['status']]+'.' for s in account_rows(data)],
-        'No scanner match is automatically confirmed as yours. See accounts.csv for the editable checklist and the full report for reasons and links.')]))
+        *[s['site']+' ('+s['provider']+'): '+STATUS[s['status']]+'.' for s in account_rows(data) if s['status']=='candidate' and (s['provider']=='user-scanner' or s.get('method')=='visible-browser-result')],
+        'Sherlock public username signals: '+str(sum(s['status']=='candidate' for s in account_rows(data) if s['provider']=='sherlock'))+'. See the full account checklist for every site.',
+        'No scanner match is automatically confirmed as yours. accounts.csv and account-checks.txt list ALL sites, reasons, sources and skipped checks.')]))
     sections.append(dict(title='All eight risk indicators',items=[item(r['title'],
         r['result']+f". Points added: {r['points']}. Source: "+r['source']+'.') for r in risks]))
     sections.append(dict(title='Limits and gaps',items=[item('What remains unassessed',*data.get('not_planned',[]),
         'No returned search results does not prove absence. Missing indicators remain unknown. The full report gives the next step for each gap.',
-        'Tested in Codex on macOS. Other hosts, actual iPhone viewing and a live positive User Scanner registration response remain unverified.')]))
+        'Full terminal scans and a clean skill-folder installation were tested on macOS. Actual Claude Code execution, Windows/Linux installation and iPhone viewing remain unverified.')]))
     return sections
 
 def markdown(sections):
@@ -252,14 +259,31 @@ def plain_text(sections):
             lines.append('')
     return '\n'.join(lines)
 
+def site_counts(sites):
+    return '; '.join(str(sum(s['status']==state for s in sites))+' '+label for state,label in
+        [('candidate','possible accounts'),('not_found','no signal'),('unavailable','unavailable'),('skipped','skipped to avoid notifications'),('not_applicable','invalid username for that site')])
+
+def account_text(data):
+    lines=['PRIVATE ACCOUNT CHECKLIST','Every service is listed. Candidates are not confirmed ownership.','']
+    for c in data['checks']:
+        if c['kind'] not in ('username','account'):continue
+        lines += [c['name'],site_counts(c.get('sites',[])),'']
+        for s in c.get('sites',[]):
+            lines += [s['site']+' - '+STATUS[s['status']],s['reason'],
+                'Source: '+s.get('method',c.get('method','Not observed'))+' | '+s.get('source_url',s['url']),
+                ('Browser evidence recorded: ' if s.get('method')=='visible-browser-result' else 'Observed: ')+display_time(s.get('observed_at',c['observed_at']))]
+            if s.get('previous_reason'):lines.append('Earlier tool result: '+s['previous_reason'])
+            lines.append('')
+    return '\n'.join(lines)
+
 def account_csv(data):
     out=io.StringIO(); writer=csv.writer(out)
-    writer.writerow(['Service','Detection source','Result','Ownership','Source URL','Observed at','Notes'])
+    writer.writerow(['Service','Detection source','Result','Ownership','Source URL','Observation or recording time','Notes','Earlier tool result'])
     def cell(s):
         s=str(s)
         return "'"+s if s.lstrip().startswith(('=','+','-','@')) else s
     for s in account_rows(data):
-        writer.writerow(map(cell,[s['site'],s['provider'],STATUS[s['status']],'Not confirmed',s['url'],s['observed_at'],s['reason']]))
+        writer.writerow(map(cell,[s['site'],s.get('method',s['provider']),STATUS[s['status']],'Not confirmed',s.get('source_url',s['url']),s['observed_at'],s['reason'],s.get('previous_reason','')]))
     return out.getvalue()
 
 def write_pdf(path,sections):

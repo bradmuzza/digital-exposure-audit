@@ -1,0 +1,7 @@
+const test=require('node:test');const assert=require('node:assert/strict');
+const b=require('../skills/digital-exposure-audit/scripts/site_browser_checks.js');
+const p={run_id:'test'};const u={id:'sherlock:0',kind:'username',target:'fictional_user'};const a={id:'accounts:0',kind:'account',target:'fictional@example.invalid'};
+test('profile heading and link must both match',()=>{assert.equal(b.normaliseInstagram(p,u,{url:'https://www.instagram.com/fictional_user/',headings:['fictional_user'],links:['/fictional_user/']}).status,'candidate');assert.throws(()=>b.normaliseInstagram(p,u,{url:'https://www.instagram.com/fictional_user/',headings:['Log in'],links:['/fictional_user/']}));});
+test('unrelated profile or login page cannot become candidate',()=>assert.throws(()=>b.normaliseInstagram(p,u,{url:'https://www.instagram.com/other/',headings:['fictional_user'],links:['/fictional_user/']})));
+test('generic email prompt is not an existing account',()=>assert.throws(()=>b.normaliseAtlassian(p,a,{url:'https://id.atlassian.com/login',text:'Check your inbox fictional@example.invalid'})));
+test('explicit legacy account signal is readable without submission',()=>{const r=b.normaliseAtlassian(p,a,{url:'https://id.atlassian.com/login',text:'Your Trello account now requires you to log in with your new Atlassian account. fictional@example.invalid'});assert.equal(r.signal,'explicit-existing-trello-account');assert.ok(!JSON.stringify(r).includes(a.target));});

@@ -1,61 +1,49 @@
 # Execution contract
 
-Use Python 3.10+ for reports and Sherlock. JavaScript helpers run in the assistant's supported browser runtime. Node 18+ is needed only for JavaScript unit tests. No browser package is mandatory in the Python environment.
+## Scope once
 
-## Input once
-
-Create `private/scope.json` (directory 0700, file 0600). The example is synthetic:
+Save a private JSON file:
 
 ```json
-{"self_audit":true,"emails":["fictional@example.invalid"],"usernames":["fictional_user"],"domains":[]}
+{"self_audit":true,"emails":["owner@example.com"],"usernames":["my_public_handle"],"domains":[]}
 ```
 
-Up to five identifiers in each category. Domains must be owned/authorised. Optional `personal` and `backend` values use the unchanged legacy schemas; optional `inventory` accepts only `confirmed_accounts` and `unused_accounts` counts. Do not import password-manager exports containing secrets.
+Use only identifiers the owner supplied. At most five distinct identifiers per category are supported. `account_discovery: false` explicitly excludes email account discovery. Optional `personal` uses the complete legacy sanitised schema in `report.py`; optional `backend` uses `dashboard.py`; optional `inventory` is `{confirmed_accounts: integer, unused_accounts: integer}`. Do not include real passwords, hashes or authentication credentials.
 
-From the repository root (adjust script prefix if installing only the portable skill):
+## Portable invocation
+
+Resolve scripts relative to the installed skill, not the current working directory:
 
 ```sh
-python3 skills/digital-exposure-audit/scripts/live_audit.py private/scope.json private/plan.json --plan
+python3 /path/to/skill/scripts/audit.py private/scope.json private/plan.json --plan
+# Host assistant runs the browser/search checks and records observations.
+python3 /path/to/skill/scripts/audit.py private/scope.json private/audit --evidence private/receipts.json
 ```
 
-Read the plan without printing identifiers into shared logs. It contains one scope fingerprint and stable check IDs. Browser and search receipts must refer to that exact plan. The fingerprint binds receipts to scope; it is not anonymisation or a digital signature.
+The launcher checks Python and dependency versions and prepares a private virtual environment if needed. `--prepare private/tools` installs in an explicit location; `--doctor` diagnoses the current interpreter. Python 3.10+ and access to the package registry are needed for setup. Existing global scanners are not silently upgraded. `--offline` avoids scanner calls and dependency installation; `--html` adds the optional dashboard. Output directories must be new.
 
-## Browser execution
+## Host observations
 
-Read `scripts/browser_checks.js`, define its `exposureBrowser` helper in the host's supported browser session, create a fresh tab, and invoke:
+The plan contains a scope fingerprint, stable check IDs, names, purposes and private queries. Execute the HIBP form through the supported host browser, using `browser_checks.js`. Record only visible counts, incident links and data categories. Native search receipts use `method: host-web-search` and `results` entries with `title`, `url`, `verification: snippet_only | source_verified`. Mark source_verified only after reading the public source and confirming the relevant identifier. A query that returns no hits has `results: []` and does not clear exposure indicators.
 
-```js
-const result = await exposureBrowser.collectHibp(tab, plan, plan.checks.find(c => c.kind === 'email'));
-```
+All receipts include `run_id`, `check_id`, `kind`, `provider`, `status`, `observed_at`, `reason` and the method-specific fields. Use `live_audit.receipt()` and `validate_receipt()` rather than inventing alternate schemas. Observations older than 24 hours, mismatched scopes, duplicates and inconsistent counts are rejected. Receipts are trusted host observations, not cryptographic attestations.
 
-The expected tab surface has `goto()` and `playwright` locators, `waitFor()` and read-only `evaluate()`, as provided by Codex computer use. For other supported host browsers translate those documented operations. Never operate a browser through a prohibited fallback. Other hosts are not yet live-validated. Save the returned receipt in the private receipt array. Do not save full page HTML, cookies or browser profiles.
+If browser/search tools are unavailable in the host, do not pretend those lookups happened. Record the gaps; the local scanners and readable report still run.
 
-Completed email receipt fields: `run_id`, `check_id`, `kind: email`, `provider: hibp`, `observed_at` (UTC ISO), `source_url: https://haveibeenpwned.com/`, `method: visible-browser-result`, `status: completed`, `reason`, `count`, and `breaches` (title, official breach URL, data_classes). The helper checks visible status and card-count agreement. Unavailable receipts contain a reason and no count or breach records.
+## Full scanner receipts
 
-## Search execution
+Current account receipts use `method: user-scanner-cli`, `package_version: 1.5.2.7` and all 220 catalogue rows. Current username receipts use `method: sherlock-cli-full` and all 462 public-site rows. Each site has `site`, `status`, `url`, `reason`. Candidates, no-signal outcomes, unavailable responses, notification skips and invalid username formats are distinct. Missing CLI rows remain unavailable; rejected formats become `not_applicable`. An exit code of zero never means every site succeeded.
 
-For every plan entry with `kind: search`, call the host web-search tool with that exact query, without a new user prompt. If the host supports batching, batch within its documented limits. Record each completed query even when there are no results. Do not treat inability to run a query as empty results.
+The normal email CLI has no `--allow-loud`, recursive pivots or proxy rotation. Sherlock has no four-site restriction and retains its usual NSFW exclusions. Both are bounded in duration. Old `user-scanner-library` and `sherlock-cli` receipts remain readable and are explicitly labelled as historical limited runs.
 
-Create each receipt with `run_id`, `check_id`, `kind: search`, `provider: host-search`, `method: host-web-search`, `observed_at`, `status`, `reason`, and `results`. Each result has `title`, an HTTPS `url`, and `verification` equal to `snippet_only` or `source_verified`. Use source_verified only after opening the public source and confirming the relevant identifier on that page. Prefer a short descriptive title without copying personal records. Search receipts are host observations, not cryptographic attestations.
+## Browser supplementation
 
-## Generate final artefacts
+For blocked Instagram username lookups, `site_browser_checks.js` can inspect the ordinary public profile. It requires the exact heading and canonical profile link, dismissing an optional signup prompt without signing in. Preserve the failed CLI result.
 
-```sh
-python3 skills/digital-exposure-audit/scripts/live_audit.py private/scope.json private/audit --evidence private/receipts.json
-```
+`--browser-evidence private/browser-sites.json` imports an array of scoped observations with `run_id`, `check_id`, `site`, `status: candidate`, `method: visible-browser-result`, `observed_at`, `source_url`, `signal`. Supported signals are `exact-profile-heading-and-link` for Instagram and `explicit-existing-trello-account` for an already observed Atlassian page. The source URL and identifier scope are validated and the earlier CLI reason remains attached.
 
-Use the Python interpreter where Sherlock is installed. Sherlock runs automatically unless `--offline` is set or its check already has a receipt. Never rerun a completed check just to regenerate a report. The four default Sherlock sites each get a candidate/not_found/unavailable outcome; the overall result is partial when some sites fail. Missing Sherlock is unavailable, not a fatal error.
+Do not submit Atlassian login/Continue or other recovery/signup forms for account discovery: they can send mail. An existing visible result can be recorded without repeating the action. A generic email or password prompt does not prove an account exists.
 
-Each output path must be new. Receipts older than 24 hours, mismatched scopes, duplicate checks, inconsistent counts and unsafe evidence links are rejected. These are integrity checks, not proof that an imported receipt is authentic. Supply only observations made through trusted host tools. Failed optional checks do not stop generation. A corrupted scope or unwritable destination is a fatal input/storage error.
+## Deliverables
 
-Reports contain private incident associations and may contain profile/source URLs. Keep the whole output directory private and out of publication. The HTML is fully local with no remote dependencies. Checkboxes are temporary; re-audit to verify fixes.
-
-## Readable outputs and account checks
-
-The plan now appends an `accounts:N` check per supplied email, preserving previous check IDs. User Scanner checks GitHub, Gravatar, Hugging Face, Pinterest and Atlassian; set `account_discovery: false` to exclude it. It runs automatically alongside Sherlock, unless `--offline` or an existing receipt supplies the outcome. `--offline` disables both local scanner calls.
-
-Account receipts use `kind: account`, `provider: user-scanner`, `method: user-scanner-library`, `package_version: 1.5.2.7`, and exactly five `sites` entries. Each site has `site`, `status`, `url`, `reason`; statuses are candidate/not_found/unavailable/skipped. Overall completion must agree with the site outcomes. Use the adapter's fixed official service URLs. No profile metadata is retained.
-
-Default output is `audit-report.pdf` (optional ReportLab dependency), `audit-report.md`, `audit-report.txt`, `accounts.csv`, `remediation.md` and `findings.json`. Use `--html` for the optional interactive dashboard. Show a direct chat summary and attach the PDF/text files. PDF dependency failure is recorded in JSON while text and Markdown remain available. These reports intentionally contain exact private search queries; keep all exports private.
-
-Start with `audit-summary.pdf` or `audit-summary.txt` for a shorter reading copy. `audit-report.pdf` and its text/Markdown equivalents contain the detailed findings and sources. The account checklist is `accounts.csv`.
+Deliver the short and full PDF/text/Markdown reports, `accounts.csv`, `account-checks.txt` and private `findings.json`. The CSV/text checklist contains every site and reason; the PDFs focus on possible accounts and aggregate coverage. HTML remains optional. All exports contain private associations and exact search queries; exclude them from publication. Missing optional PDF dependencies are recorded while text and Markdown remain available. Read [privacy](privacy.md) before discussing anonymity or traceability.

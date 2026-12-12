@@ -1,29 +1,28 @@
 # Provider access
 
-Reviewed 12 December 2026; recheck if the provider changes its interface or terms.
+Reviewed 13 December 2026. Recheck when versions, interfaces or provider terms change.
 
-| Integration | Permitted route used | Failure behaviour |
+| Integration | Route | Boundaries |
 |---|---|---|
-| HIBP | Single self-audit lookup through the official free website, visible form and result cards | Record unavailable on challenge, login requirement, timeout or changed layout. No hidden endpoint calls, session-token reuse or access bypass. |
-| Sherlock | Official sherlock-project PyPI CLI, fixed public-site subset, no credentials | Record site-level errors separately from not-found. Candidates never establish ownership. |
-| Host web search | Native search capability provided by the assistant environment | Record unavailable if absent. No required external search subscription or key. |
-| Pwned Passwords | Existing free five-character hash-prefix range protocol | User-operated, hidden local password input only; failure remains unchecked. |
-| Mozilla Monitor | Existing official-page launcher retained for optional owner review | No automated account creation or ownership-verification bypass; not an implemented unattended fallback. |
-| F-Secure | Existing official-page launcher retained for optional owner review | Email-delivered reports require owner involvement; no automatic report request or subscription. |
+| HIBP | Individual self-audit through the official visible browser form | No hidden endpoints, bulk breach service, verification bypass or credential retrieval |
+| User Scanner | Full pinned terminal workflow | No `--allow-loud`, cross-scan, alias generation or proxy rotation; record every provider failure and skip |
+| Sherlock | Full bundled public-site catalogue, normal NSFW exclusions | Tool matches are candidates; rejected usernames and blocked lookups are separate |
+| Host search | Native assistant search | Identify the actual provider; no claim of Google coverage unless Google was used |
+| Instagram browser supplement | Ordinary public profile | Exact heading/link match; no login or challenge bypass |
+| Pwned Passwords | Existing five-character hash-prefix range protocol | Owner-operated trusted local terminal; no password given to the assistant |
+| Mozilla/F-Secure | Legacy official-page launchers | Optional owner review only; opening the page is not a completed lookup |
 
-HIBP's public site offers individual email checks. Its terms restrict misuse, account automation and redistribution; this implementation is a local self-audit assistant, not a public breach-search service. Attribute results visibly to HIBP. The website route is not a substitute for an API in a bulk or hosted service. No paid API client, API-key configuration or container runtime is included.
+The full scanner workflows require no user-configured credentials/API keys or Docker. Upstream modules may change or fail. A publicly available tool is not permission to ignore service access restrictions. Stop at challenges and rate limits; do not repeatedly retry or change networks to evade them.
 
-Only report visible result cards. The public page excludes sensitive breaches available only after owner verification. Do not open breach dumps, retrieve passwords, follow links to stolen datasets, or claim breach-level data types prove every field was exposed for this address. A browser result is evidence of what HIBP reported at the observed time, not independent validation of the underlying leak.
+HIBP public results exclude some sensitive/unknown incidents. Attribute them to Have I Been Pwned. Incident data types do not prove that every field was exposed for every person. Do not download breach dumps or passwords. Full tool catalogues also do not establish complete coverage of a person's accounts.
+
+Do not use login/Continue, signup or reset forms as automated account-discovery fallbacks. A normal Continue action can send verification mail. The passive Atlassian observation schema only records an explicit existing-account page that was already observed; it never submits a form.
+
+See [account discovery](account-discovery.md), [execution](execution.md) and [privacy](privacy.md).
 
 Sources:
 - https://haveibeenpwned.com/TermsOfUse
 - https://haveibeenpwned.com/FAQs
 - https://haveibeenpwned.com/API/v3#PwnedPasswords
-- https://sherlockproject.xyz/installation
 - https://sherlockproject.xyz/usage
-- https://monitor.mozilla.org/
-- https://www.f-secure.com/en/identity-theft-checker
-
-## User Scanner account signals
-
-The optional User Scanner integration uses only the five reviewed modules in [account discovery](account-discovery.md). These are low-volume owner-authorised checks with no reset emails, signups or challenge bypass. A publicly available module is not a guarantee that a service permits every future request; record blocks as unavailable. This adapter requires no configured or embedded API key in its selected modules. Other upstream modules are not enabled.
+- https://github.com/kaifcodec/user-scanner

@@ -1,34 +1,38 @@
 # Live validation record
 
-12 December 2026, Codex on macOS, native browser and web search. Original live integrations used Python 3.15.2; the added account/PDF integration and final regression run used Python 3.13.12. Sherlock 0.16.2, User Scanner 1.5.2.7 and ReportLab 5.1.3 are pinned.
+## 13 December 2026 repair
 
-This repairs the recovered v1.5 source without creating a version tag or GitHub Release. The repository is prepared for public-beta source installation. The original personal report, combined dashboard, backend review, local password checker, aggregate inventory and offline runner remain available. No API-key setup or Docker runtime is required.
+The full workflow was installed and exercised from an isolated copy of only `skills/digital-exposure-audit` on macOS, using Python 3.12 and pinned Sherlock 0.16.2, User Scanner 1.5.2.7 and ReportLab 5.1.3. The source requires no developer-local paths, repository-root requirements file or global scanner installation. This is a public beta, not a new version tag or GitHub Release.
 
-| Check | Actual test | Result |
+| Integration | Actual test | Result |
 |---|---|---|
-| HIBP positive | Authorised owner email submitted through the official visible browser form with the final helper | Passed: visible count and incident-card extraction agreed; private receipt retained |
-| HIBP negative | Fictional reserved example.com address submitted through the same helper | Passed: explicit no-breach result and zero cards |
-| Invalid-domain response | Fictional reserved example.invalid lookup | Recorded unavailable after bounded wait; no false zero |
-| Sherlock | Actual pinned CLI on an owner-supplied handle, four sites | Partial: two candidates and two unavailable; ownership not confirmed |
-| Public search | Four native queries: quoted email, PDF, XLSX and supplied username | Completed; no results returned and no result pages read. Not a direct Google search; did not clear public-exposure indicators |
-| Pwned Passwords | Actual range request using an explicitly synthetic public test string | Protocol passed; no owner's password checked |
-| User Scanner | Installed pinned PyPI package; all five selected modules executed on the authorised owner email | Partial: Gravatar, Hugging Face and Pinterest returned no registration signal; GitHub blocked; Atlassian response could not be interpreted |
-| Readable reports | Real private observations rendered to PDF, text, Markdown and account CSV | Complete report and shorter summary generated; PDF text extracted; rendered pages visually inspected; files private |
-| Optional dashboard | Updated existing local dashboard opened in native browser | Exact-query and account filters, expand/collapse, seven check cards, eight risk cards and source links verified; temporary action checkbox retained |
-| Regression | Original and added Python/JavaScript tests | 64 Python and 8 JavaScript tests passed; the 25 original tests are unchanged |
+| Portable setup | Copied only the skill folder to a clean temporary directory; launcher created a new venv and installed pins | Passed; the isolated interpreter then ran the full live audit |
+| User Scanner | Real full terminal workflow with notification sending disabled | 220 site entries; candidates, no-signal results, skipped notification modules and provider errors all retained |
+| Sherlock | Real full CLI using bundled public definitions; no four-site restriction | 462 entries; matches, no match, invalid username formats and unavailable responses retained |
+| Instagram supplement | Final helper ran against the official public profile | Exact heading and profile link verified after dismissing the signup prompt; failed CLI attempt retained |
+| Atlassian diagnosis | Direct CLI compared with normal browser observation | CLI HTTP 400 included a CAPTCHA-required diagnostic. Earlier browser page explicitly recognised a legacy Trello account; that observation was retained rather than resubmitted |
+| GitHub diagnosis | Direct CLI and official browser signup page | Device-check challenge remained blocked. Sherlock independently rejected the supplied username format; this is now labelled not applicable |
+| Readable reports | Isolated full workflow generated PDF, Markdown, text, CSV and optional HTML | All service outcomes exported, private permissions checked, PDF text and layout reviewed |
+| Automated checks | Python and JavaScript regression suites | 76 Python and 12 JavaScript tests passed; the original 25 tests are preserved |
 
-## What “tested” does and does not mean
+The two full scanner runs returned different candidate/error counts, reflecting live provider behaviour. The final integrated run, including retained browser observations, recorded 9 email-service candidates and 45 username candidates. These are **not confirmed ownership**. All 682 site entries are included in the private checklist. No personal identifier or candidate-service association is included in this public validation record.
 
-The earlier HIBP, search, Sherlock and synthetic password observations were retained with their original timestamps on the same day. They were not relabelled as new network calls merely because the report changed. The added User Scanner calls, report generation and dashboard interactions were tested live after implementation. Provider blocks are real outcomes, not successful account discovery.
+## Corrections to the earlier integration
 
-No positive User Scanner registration response occurred in the live self-audit. The adapter's positive-to-candidate mapping is unit-tested, but a live positive response remains unverified. The selected engine/modules were reviewed and compared byte-for-byte between the installed PyPI version and upstream commit `bf68304ed178ec57734df3b12e84068f5c2365cd`. The remaining upstream catalogue is not enabled or tested by this skill.
+The original wrapper limited User Scanner to five sites and Sherlock to four. Those artificial default limits were removed. The CLI export is now parsed in full. A zero process exit does not suppress site errors. HTTP 403/rate-limit responses remain unavailable even if upstream says not found. A site rejecting a username's format is not described as a network block. Browser supplementation retains the original CLI status, reason and separate provenance.
 
-The PDF was rendered and visually reviewed on the development Mac. Actual iPhone viewing, Claude Code installation and ChatGPT installation/execution have not been device-tested. Portable PDF/text output does not imply those tests occurred. No active backend scan was scoped or performed. The original Mozilla/F-Secure launchers remain optional manual helpers, not completed live checks.
+The user's initial comparison command included `--allow-loud`; that diagnostic run completed before the user clarified that this option was not needed. All subsequent normal and integrated runs omitted it. A one-off Atlassian browser Continue action unexpectedly triggered a verification email; it was disclosed, not repeated, and is explicitly prohibited in the skill's automated discovery workflow. The retained account observation is from that earlier same-session page, not a new sign-in. The final browser helper only reads an already observed Atlassian result; it never submits the form.
 
-## Finding interpretation
+## Retained previous live observations
 
-Incident origins in `readable_report.py` are short paraphrases of the linked public HIBP incident pages, reviewed on 12 December 2026. Unknown incidents get an explicit unknown-origin fallback. Collection #1 and Exploit.In retain HIBP's unverified-incident designation. A HIBP email association is evidence of what the provider reported, not inspection of a leaked row, spreadsheet or current password. Sources and actual search queries are shown in the private report.
+HIBP positive and reserved-address negative paths, native exact-email/PDF/XLSX/username searches, and the synthetic Pwned Passwords range protocol were live-tested on 12 December 2026. Their observations retain their original timestamps when reused; report regeneration does not relabel them as fresh requests. No owner's password was supplied or checked. Incident-origin descriptions were checked against their linked public HIBP pages.
 
-## Publication gate
+## Platform and privacy limits
 
-Private identifiers, findings, account lists, receipts and generated reports are excluded from the repository and export allowlist. Automated CI uses only synthetic inputs. The gate requires a matching source fingerprint and passing or explicitly limited live-test statuses, now including User Scanner and readable reports. It checks the maintainer's attestation, not cryptographic proof of remote results. Functional changes require the affected integration to be retested before updating this record.
+The portable scripts and clean installation were tested on macOS and exercised by Codex. Actual Claude Code assistant execution, Windows installation and a physical iPhone were not tested. Standard skill packaging and host documentation were verified, but that is not a claim of those live platform tests. Browser/search availability depends on the host; missing capabilities remain explicit gaps while scanners still run.
+
+Reports and source receipts remain local/private and excluded from Git. The skill adds no analytics or upload service. It does not make requests anonymous: providers see queried identifiers and network metadata. No proxy rotation or CAPTCHA bypass was tested or implemented. Backend scans were not scoped or run.
+
+## Gate
+
+The source allowlist excludes all private audit material. Publication requires the exact source fingerprint, passing automated checks, and live-test attestations for affected integrations. The gate now includes isolated installation and browser supplementation. It validates the maintainer's record, not cryptographic proof of remote results. Provider blocks are documented limitations, not successful account lookups.

@@ -16,9 +16,16 @@ import dashboard
 import report
 import run_audit
 import account_scanner
+from scan_diagnostics import failure_reason
+from scanner_catalog import SHERLOCK_SITES
 
 SITES = ('GitHub', 'Reddit', 'Instagram', 'YouTube')
 STATUSES = {'completed', 'partial', 'unavailable', 'skipped'}
+
+def site_status(sites):
+    applicable=[s for s in sites if s['status'] not in ('not_applicable','skipped')]
+    failed=sum(s['status']=='unavailable' for s in applicable)
+    return 'skipped' if not applicable else 'unavailable' if failed==len(applicable) else 'partial' if failed else 'completed'
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -71,7 +78,7 @@ def plan(scope):
         for suffix in ('', ' filetype:pdf', ' filetype:xlsx'):
             checks.append(dict(id=f'search:{len(checks)}',kind='search',query='"'+email+'"'+suffix,provider='host-search'))
     for i,user in enumerate(scope.get('usernames',[])):
-        checks.append(dict(id=f'sherlock:{i}',kind='username',target=user,provider='sherlock'))
+        checks.append(dict(id=f'sherlock:{i}',kind='username',target=user,provider='sherlock',coverage='full'))
         checks.append(dict(id=f'search:{len(checks)}',kind='search',query='"'+user+'"',provider='host-search'))
     for domain in scope.get('domains',[]):
         checks.append(dict(id=f'search:{len(checks)}',kind='search',query='site:'+domain,provider='host-search'))
@@ -83,9 +90,9 @@ def plan(scope):
         if c['kind']=='email':
             c.update(name='Email breach history', purpose='Look for this email in public HIBP incident listings.')
         elif c['kind']=='username':
-            c.update(name='Public profiles using your username',purpose='Check GitHub, Reddit, Instagram and YouTube using Sherlock.')
+            c.update(name='Public profiles using your username',purpose=f'Run Sherlock across its {len(SHERLOCK_SITES)} bundled public-site definitions, retaining upstream exclusions and individual errors.')
         elif c['kind']=='account':
-            c.update(name='Accounts linked to your email',purpose='Check registration signals on '+', '.join(account_scanner.MODULES)+'.')
+            c.update(name='Accounts linked to your email',purpose=f'Run the full User Scanner terminal workflow across {len(account_scanner.FULL_SITES)} service modules; notification-sending checks remain disabled.')
         else:
             q=c['query']
             name=('Public PDF documents' if 'filetype:pdf' in q else 'Public spreadsheets' if 'filetype:xlsx' in q else
@@ -136,19 +143,28 @@ def validate_receipt(r,p):
                 raise ValueError('Invalid search evidence')
             safe_url(hit['url'])
     elif c['kind'] in ('username','account'):
-        expected = SITES if c['kind']=='username' else account_scanner.MODULES
-        method = 'sherlock-cli' if c['kind']=='username' else 'user-scanner-library'
-        if r.get('method')!=method or not isinstance(r.get('sites'),list) or len(r['sites'])!=len(expected):
+        methods = ('sherlock-cli','sherlock-cli-full') if c['kind']=='username' else ('user-scanner-library','user-scanner-cli')
+        full = r.get('method') in ('sherlock-cli-full','user-scanner-cli')
+        expected = (SHERLOCK_SITES if full else SITES) if c['kind']=='username' else (account_scanner.FULL_SITES if full else account_scanner.MODULES)
+        if r.get('method') not in methods or not isinstance(r.get('sites'),list) or len(r['sites'])!=len(expected):
             raise ValueError('Scanner requires site-level outcomes')
         if c['kind']=='account' and r.get('package_version')!=account_scanner.VERSION: raise ValueError('Unreviewed version')
         if {s.get('site') for s in r['sites']}!=set(expected): raise ValueError('Site coverage mismatch')
         for s in r['sites']:
-            if set(s)!={'site','status','url','reason'} or not isinstance(s['reason'],str) or len(s['reason'])>500: raise ValueError('Invalid site evidence')
-            if s.get('status') not in ('candidate','not_found','unavailable','skipped'): raise ValueError('Invalid site result')
+            required={'site','status','url','reason'}
+            optional={'method','observed_at','source_url','previous_status','previous_reason','signal'}
+            if not required<=set(s) or set(s)-required-optional or not isinstance(s['reason'],str) or len(s['reason'])>500: raise ValueError('Invalid site evidence')
+            if s.get('status') not in ('candidate','not_found','unavailable','skipped','not_applicable'): raise ValueError('Invalid site result')
             if s.get('url'): safe_url(s['url'])
-            if c['kind']=='account' and s['url']!=account_scanner.MODULES[s['site']][1]: raise ValueError('Unexpected account link')
-        unavailable=sum(s['status'] in ('unavailable','skipped') for s in r['sites'])
-        expected_status='unavailable' if unavailable==len(expected) else 'partial' if unavailable else 'completed'
+            if c['kind']=='account' and not full and s['url']!=account_scanner.MODULES[s['site']][1]: raise ValueError('Unexpected account link')
+            if set(s)&optional:
+                if not optional<=set(s): raise ValueError('Incomplete browser provenance')
+                from site_observations import validate_site_observation
+                validate_site_observation(dict(run_id=p['run_id'],check_id=c['id'],site=s['site'],status=s['status'],
+                    method=s['method'],observed_at=s['observed_at'],source_url=s['source_url'],signal=s['signal']),p)
+                if s['previous_status'] not in ('unavailable','not_found','candidate','skipped') or not isinstance(s['previous_reason'],str) or len(s['previous_reason'])>500:
+                    raise ValueError('Invalid earlier outcome')
+        expected_status=site_status(r['sites'])
         if r['status']!=expected_status: raise ValueError('Site outcomes disagree with check status')
     if r['status']!='completed' and c['kind']=='email' and ('breaches' in r or 'count' in r):
         raise ValueError('Incomplete email check cannot assert results')
@@ -156,40 +172,47 @@ def validate_receipt(r,p):
         raise ValueError('Incomplete search cannot assert results')
     return r
 
-def parse_sherlock(text,username):
+def parse_sherlock(text,username,sites=SITES):
     rows=list(csv.DictReader(io.StringIO(text)))
     if not rows or any(not {'username','name','url_user','exists','http_status'}<=set(row) for row in rows):
         raise ValueError('Malformed Sherlock CSV')
     out=[]
-    for site in SITES:
+    for site in sites:
         found=[r for r in rows if r['name']==site and r['username']==username]
         if len(found)!=1:
-            out.append(dict(site=site,status='unavailable',url='',reason='No unique site result'))
+            out.append(dict(site=site,status='unavailable',url='',reason='No unique site result returned; this may be excluded by upstream or unavailable. No account conclusion.'))
             continue
         row=found[0]; state=row['exists']; code=row['http_status']
+        if state=='Illegal':
+            out.append(dict(site=site,status='not_applicable',url='',reason='Sherlock rejected this username format for this site; no request was made. Supply the username you actually use there if different.'))
+            continue
         status={'Claimed':'candidate','Available':'not_found'}.get(state,'unavailable')
-        if code in ('403','429','500','502','503'): status='unavailable'
-        url=safe_url(row['url_user']) if status=='candidate' else ''
-        out.append(dict(site=site,status=status,url=url,reason='Username match; ownership unverified' if status=='candidate' else ('Provider error or blocked' if status=='unavailable' else 'Not found on this site')))
+        if code.isdigit() and (int(code) in (400,401,403,429) or int(code)>=500): status='unavailable'
+        try: url=safe_url(row['url_user']) if status=='candidate' else ''
+        except ValueError: url=''
+        reason=failure_reason(('WAF ' if state=='WAF' else '')+'HTTP '+code) if status=='unavailable' else 'Username match; ownership unverified' if status=='candidate' else 'Not found on this site'
+        out.append(dict(site=site,status=status,url=url,reason=reason))
     return out
 
 def sherlock_check(p,c,execute=subprocess.run):
-    sites=[dict(site=s,status='unavailable',url='',reason='Tool unavailable') for s in SITES]
+    full=c.get('coverage')=='full'; expected=SHERLOCK_SITES if full else SITES
+    method='sherlock-cli-full' if full else 'sherlock-cli'
+    sites=[dict(site=s,status='unavailable',url='',reason='Tool unavailable') for s in expected]
     try:
         with tempfile.TemporaryDirectory(prefix='exposure-sherlock-') as d:
             args=[sys.executable,'-m','sherlock_project','--local','--csv','--print-all','--no-color','--timeout','12','--output',str(Path(d)/'matches.txt')]
-            for site in SITES: args.extend(['--site',site])
+            if not full:
+                for site in SITES: args.extend(['--site',site])
             args.append(c['target'])
-            proc=execute(args,cwd=d,capture_output=True,text=True,timeout=90,check=False)
+            proc=execute(args,cwd=d,capture_output=True,text=True,timeout=180 if full else 90,check=False)
             path=Path(d)/(c['target']+'.csv')
             if proc.returncode!=0 or not path.is_file():
-                return receipt(p,c,'unavailable','Sherlock missing, failed, or produced no CSV',method='sherlock-cli',sites=sites)
-            sites=parse_sherlock(path.read_text(),c['target'])
-        failed=sum(s['status']=='unavailable' for s in sites)
-        return receipt(p,c,'unavailable' if failed==len(sites) else 'partial' if failed else 'completed',
-                       'Public username signals only; account ownership is not verified',method='sherlock-cli',sites=sites)
+                return receipt(p,c,'unavailable','Sherlock missing, failed, or produced no CSV',method=method,sites=sites)
+            sites=parse_sherlock(path.read_text(),c['target'],expected)
+        return receipt(p,c,site_status(sites),
+                       'Public username signals only; account ownership is not verified',method=method,sites=sites)
     except (OSError,ValueError,subprocess.TimeoutExpired):
-        return receipt(p,c,'unavailable','Sherlock unavailable, malformed output, or timed out',method='sherlock-cli',sites=sites)
+        return receipt(p,c,'unavailable','Sherlock unavailable, malformed output, or timed out',method=method,sites=sites)
 
 def assess(scope,receipts):
     p=plan(scope); indexed={}; rejected=[]
@@ -206,6 +229,8 @@ def assess(scope,receipts):
         row=dict(indexed.get(c['id']) or receipt(p,c,'unavailable','No completed live observation supplied'))
         if c['id'] not in indexed: row['observed_at']='Not observed; no valid receipt supplied'
         row.update(name=c['name'],purpose=c['purpose'])
+        if row.get('method')=='user-scanner-library': row['purpose']='Earlier limited User Scanner run: five services only.'
+        if row.get('method')=='sherlock-cli': row['purpose']='Earlier limited Sherlock run: four sites only.'
         # The exact query is private evidence, never exported with the source.
         if 'query' in c: row['query']=c['query']
         checks.append(row)
@@ -237,7 +262,7 @@ def private_write(path,content):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,'w',encoding='utf-8') as f: f.write(content)
 
-def run(scope,output,receipts=(),run_sherlock=True,html=False):
+def run(scope,output,receipts=(),run_sherlock=True,html=False,browser_observations=()):
     p=plan(scope); receipts=list(receipts)
     if Path(output).exists(): raise ValueError('Output already exists')
     known={r.get('check_id') for r in receipts if isinstance(r,dict)}
@@ -246,15 +271,16 @@ def run(scope,output,receipts=(),run_sherlock=True,html=False):
             receipts.append(sherlock_check(p,c))
         if c['kind']=='account' and c['id'] not in known and run_sherlock:
             sites=account_scanner.scan(c['target'])
-            failed=sum(s['status'] in ('unavailable','skipped') for s in sites)
-            receipts.append(receipt(p,c,'unavailable' if failed==len(sites) else 'partial' if failed else 'completed',
-                'Registration signals only; ownership requires your confirmation.',method='user-scanner-library',
+            receipts.append(receipt(p,c,site_status(sites),
+                'Full terminal scan with notification-sending checks disabled. Registration signals require your confirmation.',method='user-scanner-cli',
                 package_version=account_scanner.VERSION,sites=sites))
+    from site_observations import merge_observations
+    receipts=merge_observations(p,receipts,browser_observations)
     result=assess(scope,receipts)
     from live_dashboard import render
     page,remediation=render(result)
     output=Path(output); output.mkdir(mode=0o700,parents=True,exist_ok=False)
-    from readable_report import build, summary, markdown, plain_text, write_pdf, account_csv
+    from readable_report import build, summary, markdown, plain_text, write_pdf, account_csv, account_text
     sections=build(result)
     short=summary(result)
     result['exports']={'pdf':'unavailable'}
@@ -266,7 +292,7 @@ def run(scope,output,receipts=(),run_sherlock=True,html=False):
         result['exports']['pdf']='unavailable: install the pinned reportlab dependency; text and Markdown remain available'
     files=[('findings.json',json.dumps(result,indent=2)),('audit-report.md',markdown(sections)),
            ('audit-summary.md',markdown(short)),('audit-summary.txt',plain_text(short)),
-           ('audit-report.txt',plain_text(sections)),('accounts.csv',account_csv(result)),('remediation.md',remediation)]
+           ('audit-report.txt',plain_text(sections)),('accounts.csv',account_csv(result)),('account-checks.txt',account_text(result)),('remediation.md',remediation)]
     if html: files.append(('dashboard.html',page))
     for name,content in files:
         private_write(output/name,content)
@@ -278,6 +304,7 @@ def main():
     parser.add_argument('--plan',action='store_true');parser.add_argument('--evidence',type=Path)
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--html',action='store_true',help='Also create the optional interactive HTML dashboard')
+    parser.add_argument('--browser-evidence',type=Path,help='Private, observed site-level browser fallbacks')
     args=parser.parse_args()
     try:
         scope=read_json(args.scope)
@@ -287,7 +314,8 @@ def main():
         else:
             results=read_json(args.evidence) if args.evidence else []
             if not isinstance(results,list): raise ValueError('Expected receipt array')
-            run(scope,args.output,results,not args.offline,args.html)
+            observations=read_json(args.browser_evidence) if args.browser_evidence else []
+            run(scope,args.output,results,not args.offline,args.html,observations)
     except (ValueError,TypeError,KeyError,OSError):
         parser.exit(2,'Invalid input or existing output. Use a fresh private path.\n')
     print('Audit plan saved.' if args.plan else 'Readable audit report saved; unavailable checks remain unknown.')
