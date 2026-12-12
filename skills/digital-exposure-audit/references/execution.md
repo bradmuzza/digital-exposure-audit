@@ -44,8 +44,18 @@ Create each receipt with `run_id`, `check_id`, `kind: search`, `provider: host-s
 python3 skills/digital-exposure-audit/scripts/live_audit.py private/scope.json private/audit --evidence private/receipts.json
 ```
 
-Use the Python interpreter where Sherlock is installed. Sherlock runs automatically unless `--offline` is set or its check already has a receipt. Never rerun a completed check just to regenerate a report. The four default sites each get a candidate/not_found/unavailable outcome; the overall result is partial when some sites fail. Missing Sherlock is unavailable, not a fatal error.
+Use the Python interpreter where Sherlock is installed. Sherlock runs automatically unless `--offline` is set or its check already has a receipt. Never rerun a completed check just to regenerate a report. The four default Sherlock sites each get a candidate/not_found/unavailable outcome; the overall result is partial when some sites fail. Missing Sherlock is unavailable, not a fatal error.
 
 Each output path must be new. Receipts older than 24 hours, mismatched scopes, duplicate checks, inconsistent counts and unsafe evidence links are rejected. These are integrity checks, not proof that an imported receipt is authentic. Supply only observations made through trusted host tools. Failed optional checks do not stop generation. A corrupted scope or unwritable destination is a fatal input/storage error.
 
 Reports contain private incident associations and may contain profile/source URLs. Keep the whole output directory private and out of publication. The HTML is fully local with no remote dependencies. Checkboxes are temporary; re-audit to verify fixes.
+
+## Readable outputs and account checks
+
+The plan now appends an `accounts:N` check per supplied email, preserving previous check IDs. User Scanner checks GitHub, Gravatar, Hugging Face, Pinterest and Atlassian; set `account_discovery: false` to exclude it. It runs automatically alongside Sherlock, unless `--offline` or an existing receipt supplies the outcome. `--offline` disables both local scanner calls.
+
+Account receipts use `kind: account`, `provider: user-scanner`, `method: user-scanner-library`, `package_version: 1.5.2.7`, and exactly five `sites` entries. Each site has `site`, `status`, `url`, `reason`; statuses are candidate/not_found/unavailable/skipped. Overall completion must agree with the site outcomes. Use the adapter's fixed official service URLs. No profile metadata is retained.
+
+Default output is `audit-report.pdf` (optional ReportLab dependency), `audit-report.md`, `audit-report.txt`, `accounts.csv`, `remediation.md` and `findings.json`. Use `--html` for the optional interactive dashboard. Show a direct chat summary and attach the PDF/text files. PDF dependency failure is recorded in JSON while text and Markdown remain available. These reports intentionally contain exact private search queries; keep all exports private.
+
+Start with `audit-summary.pdf` or `audit-summary.txt` for a shorter reading copy. `audit-report.pdf` and its text/Markdown equivalents contain the detailed findings and sources. The account checklist is `accounts.csv`.

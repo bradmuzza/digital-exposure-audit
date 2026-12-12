@@ -15,3 +15,7 @@ For an owned website, existing Search Console URL Inspection and known-public-pa
 - https://support.google.com/webmasters/answer/12482179
 - https://support.google.com/websearch/answer/12719076
 - https://support.google.com/websearch/answer/9673730
+
+## Required explanation in the report
+
+Show every exact private query, the host search provider, time, returned count, URLs and whether each source page was actually read. Keep the list even when zero results return. Name the PDF and XLSX queries separately. Do not call this a Google search unless Google was used. A query containing `filetype:xlsx` is not evidence that any spreadsheet was found. A snippet mentioning a file is not proof its content or format was inspected. HIBP incident reports belong in the breach section, not in the search findings.

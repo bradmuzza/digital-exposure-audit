@@ -1,67 +1,91 @@
 # Digital Exposure Audit
 
-An MIT-licensed AI skill for authorised self-audits. Uses free browser email checks, Sherlock public username signals and the assistant's native web search. Generates a private interactive HTML dashboard, evidence JSON and remediation Markdown. No API-key configuration or container runtime.
+**Public beta.** A free, MIT-licensed skill for checking your own digital exposure. It checks reported email breaches, possible accounts, public usernames and search visibility, then explains what was found, where it came from and what to do next. No API keys or Docker are required.
 
-This working source repairs v1.5; it does not increment the release version. The live browser integration, native search and Sherlock execution have been tested on Codex on macOS. See `docs/LIVE_VALIDATION.md` for exact coverage and limitations. A successful self-audit is not a promise that every provider will allow every future request.
+The default output is a **PDF, plain-text report and Markdown report**, plus an account checklist CSV. The assistant also explains the key results directly in chat. You can read the files without a local web server. An interactive HTML dashboard remains available with `--html`.
 
-## Install
+## Install in Codex
 
-The portable skill is `skills/digital-exposure-audit`. Copy it to your supported Codex or Claude Code skills directory. In ChatGPT, use a supported skill/project workflow with browser and search tools; attaching a ZIP alone does not create executable tools. Installation and live execution on Claude Code and ChatGPT have not been validated.
+Ask Codex:
 
-Core reports need Python 3.10+. Install the optional Sherlock integration in an isolated environment:
+> Use skill-installer to install skills/digital-exposure-audit from https://github.com/bradmuzza/digital-exposure-audit. Then help me audit my own email and usernames.
+
+Alternatively, clone this repository and copy the `skills/digital-exposure-audit` folder into your supported local skills directory. Restart the host if it requires that to discover a new skill. The skill needs Python 3.10+ and an assistant with browser and native web-search tools. See [Codex skills documentation](https://developers.openai.com/codex/skills).
+
+Install the optional live-tool and PDF dependencies in an isolated environment:
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-On Windows use `.venv\Scripts\python.exe`. No administrator permissions or globally installed packages are required. The official package is `sherlock-project`, pinned to the live-tested version. Host browser and search tools provide the other integrations; Python does not silently launch a separate browser or scrape search engines.
+On Windows use `.venv\Scripts\python.exe`. The pinned packages are Sherlock, User Scanner and ReportLab. Use that environment's Python to run the audit. Missing tools are listed as unavailable; plain-text and Markdown reporting still work with the Python standard library.
 
-Ask: **Audit my own digital exposure using the email and usernames I supply, run the available checks and produce a private dashboard.**
+Ask:
 
-The assistant collects scope once or reuses supplied scope, runs the plan, executes browser/search checks, and completes the report even when providers are unavailable. No account signup, report-email subscription, or recurring monitoring is performed.
+> Audit my own digital exposure using the email and usernames I provide. Show what was planned, what ran, the exact searches and what they returned. Give me a readable report, an account list and appropriate actions to take.
 
-## How execution works
+The assistant reuses information and permission already supplied. Otherwise it collects scope once. Optional settings, such as whether your accounts have two-factor authentication, remain unknown when omitted. Never supply passwords to the assistant.
 
-See [execution contract](skills/digital-exposure-audit/references/execution.md). The host agent runs browser and search tools, saves observed receipts, then runs the local consolidator. This is an agent-orchestrated workflow; running Python alone without browser/search receipts produces explicit unavailable results.
+## What it checks
+
+| Check | What a result means | Limits |
+|---|---|---|
+| Have I Been Pwned (HIBP) | The official website listed your email in a reported incident | This is not inspection of leaked records or proof your current password is exposed |
+| Sherlock | A public profile may use your supplied username | GitHub, Reddit, Instagram and YouTube; a match does not prove ownership |
+| [User Scanner](https://github.com/kaifcodec/user-scanner) | A service appeared to recognise your email | Five reviewed services: GitHub, Gravatar, Hugging Face, Pinterest and Atlassian; no complete account inventory is promised |
+| Public search | Results for the exact email, PDF, XLSX, username and optional owned-domain queries | Uses the host search provider, not necessarily Google; no returned results is not proof of absence |
+| Optional owner review | Local password check, password reuse, second sign-in step, account inventory and backend controls | These cannot be established by a public email scan |
+
+User Scanner is limited to five reviewed modules. It does not run its entire advertised catalogue, send password-reset emails, create accounts, follow discovered identities, or enable proxies. In the live self-audit, three services returned no registration signal and two could not be checked. No email-linked account was confirmed. A positive registration signal still needs owner confirmation. See [account-discovery details](skills/digital-exposure-audit/references/account-discovery.md).
+
+## Understand the report
+
+- **What was found and where:** incident name, original type of exposure when established, the actual source checked, information categories and a source link. A reported dataset is not called a spreadsheet unless evidence supports that format.
+- **Account list:** every attempted site, possible accounts, no-match responses and unavailable checks. Confirmed inventory stays separate.
+- **Exact searches and pages read:** the query, provider, returned results and whether source pages were actually verified. A snippet is not a verified document.
+- **Named check list:** what was planned, completed, partly completed, skipped or unavailable, and why.
+- **All eight risk indicators:** the evidence, unknowns, points added and next step for each. Scores are priorities for follow-up, not a probability of being hacked. Unknowns do not count as safe.
+- **Appropriate actions:** what to do, when it applies and how to confirm it is done. Fixing your account does not erase historical breach entries.
+
+## Beta testing status
+
+Live integrations have been exercised in Codex on macOS. HIBP positive and negative responses, actual Sherlock execution, native searches, User Scanner and local PDF generation have been tested. Blocked providers remain visible. Automated regression tests run in GitHub Actions; they use synthetic data and never submit personal identifiers.
+
+The live User Scanner run did **not** produce a positive registration result, so a live positive case remains unverified. Claude Code, ChatGPT installation and actual iPhone viewing have not been device-tested. The PDF and text formats are portable; that is not a claim of iPhone device testing. See [exact live validation](docs/LIVE_VALIDATION.md).
+
+Report bugs using fictional identifiers, tool versions and the failing step. Do not upload your email, account list, private report or browser receipts to a public issue.
+
+## Execution and existing features
+
+The host assistant runs the browser/search tools and saves observations. Python combines those with local scanners. Running Python alone cannot perform browser/search checks; it records missing observations clearly. See the [execution contract](skills/digital-exposure-audit/references/execution.md).
 
 ```sh
 .venv/bin/python skills/digital-exposure-audit/scripts/live_audit.py private/scope.json private/plan.json --plan
-# The assistant executes the planned browser and search checks and saves private/receipts.json.
+# The assistant executes the browser/search plan and saves private/receipts.json.
 .venv/bin/python skills/digital-exposure-audit/scripts/live_audit.py private/scope.json private/audit --evidence private/receipts.json
+# Add --html only if you also want the interactive dashboard.
 ```
 
-The report distinguishes provider-observed breach categories, public source verification, unverified username candidates and owner-reported controls. A username match carries zero risk points. Scores reuse the original transparent 0–100 priority rules and retain unknown coverage. Breach data categories describe the incident, not necessarily the current password or every individual's record.
+All legacy interfaces remain: `password_check.py`, `report.py`, `dashboard.py` and `run_audit.py`. Their original scoring, owner-side backend review, aggregate account inventory and offline reporting are retained. A personal audit does not run active backend scans. Legacy official-page launchers are not represented as completed live integrations.
 
-HIBP data is attributed to [Have I Been Pwned](https://haveibeenpwned.com/). Read the [provider access guide](skills/digital-exposure-audit/references/providers.md). Only individual authorised self-audits are supported; no bulk lookup, leaked-credential retrieval or private account enumeration.
-
-## Existing features retained
-
-- `password_check.py`: privacy-preserving single-password check, operated by the owner in an independent trusted terminal; never give a password to the assistant.
-- `report.py`: original sanitised personal report and scoring schema.
-- `dashboard.py`: original combined personal and owner-side backend review dashboard.
-- `run_audit.py`: original offline dashboard generation, aggregate inventory and optional official-page launchers. These launchers are explicitly not live lookup integrations.
-- Account inventory, MFA/unique-password indicators and backend categories remain available through optional live-scope fields.
-
-The original CLI commands and all 25 original tests are retained. No active backend scan is implied by a personal email audit. See [backend review](skills/digital-exposure-audit/references/backend-review.md).
-
-## Tests
+## Tests and publication
 
 ```sh
 python3 -m unittest discover -s tests -v
 node --test tests/browser_checks.test.js
 ```
 
-Unit tests use synthetic data and mocked failures. Live results are stored under ignored `private/`, separately from tests. CI never submits personal identifiers. Dashboard interactions are also checked through the host browser during live validation.
+PDF tests additionally use the pinned ReportLab dependency and `pypdf==7.3.1`. The original 25 tests remain unchanged. See `docs/live-validation.json` for current totals and coverage.
 
-## GitHub publication
-
-Keep private scope, receipts, source links, browser data and audit reports out of Git. `scripts/prepare_publication.py` exports an explicit source allowlist only after checking the live-validation gate and source fingerprint. It does not create a GitHub repository, tag, release, or upload anything.
+Private reports, scope and receipts are ignored by Git. The source export script uses an explicit allowlist and a live-test gate:
 
 ```sh
 python3 scripts/prepare_publication.py ../Digital-Exposure-Audit-tested-source.zip
 ```
 
-The export includes code, tests, synthetic examples, the MIT licence, privacy guidance and an identifier-free live-validation summary. Review the staged diff before publishing. Any functional change invalidates the live-test fingerprint and requires retesting the affected integration. Release remains gated if required live tests are untested or failed.
+A source change invalidates the recorded fingerprint. Retest affected integrations before updating the attestation or publishing. The gate checks the maintainer's record; it cannot independently prove live remote results. This update does not create a version tag or GitHub Release.
 
-Official project references: [Sherlock installation](https://sherlockproject.xyz/installation), [Claude skills](https://code.claude.com/docs/en/skills), [OpenAI skills](https://developers.openai.com/plugins/concepts/skills).
+HIBP results are attributed to [Have I Been Pwned](https://haveibeenpwned.com/). Read [provider access](skills/digital-exposure-audit/references/providers.md) and [privacy guidance](SECURITY.md). This skill is for individual authorised self-audits, not bulk lookups or retrieval of leaked credentials.
+
+Start with `audit-summary.pdf` or `audit-summary.txt` for a shorter reading copy. `audit-report.pdf` and its text/Markdown equivalents contain the detailed findings and sources. The account checklist is `accounts.csv`.

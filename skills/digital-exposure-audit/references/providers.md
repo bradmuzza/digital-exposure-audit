@@ -23,3 +23,7 @@ Sources:
 - https://sherlockproject.xyz/usage
 - https://monitor.mozilla.org/
 - https://www.f-secure.com/en/identity-theft-checker
+
+## User Scanner account signals
+
+The optional User Scanner integration uses only the five reviewed modules in [account discovery](account-discovery.md). These are low-volume owner-authorised checks with no reset emails, signups or challenge bypass. A publicly available module is not a guarantee that a service permits every future request; record blocks as unavailable. This adapter requires no configured or embedded API key in its selected modules. Other upstream modules are not enabled.

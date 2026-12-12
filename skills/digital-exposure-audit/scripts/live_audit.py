@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 import dashboard
 import report
 import run_audit
+import account_scanner
 
 SITES = ('GitHub', 'Reddit', 'Instagram', 'YouTube')
 STATUSES = {'completed', 'partial', 'unavailable', 'skipped'}
@@ -38,9 +39,11 @@ def read_json(path):
     return json.loads(raw)
 
 def validate_scope(scope):
-    allowed = {'self_audit', 'emails', 'usernames', 'domains', 'personal', 'backend', 'inventory'}
+    allowed = {'self_audit', 'emails', 'usernames', 'domains', 'personal', 'backend', 'inventory', 'account_discovery'}
     if not isinstance(scope, dict) or set(scope)-allowed or scope.get('self_audit') is not True:
         raise ValueError('An authorised self-audit scope is required')
+    if 'account_discovery' in scope and type(scope['account_discovery']) is not bool:
+        raise ValueError('Account discovery must be true or false')
     patterns = {'emails': r'[^\s@"<>]{1,64}@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,63}',
                 'usernames': r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}',
                 'domains': r'(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}'}
@@ -72,6 +75,22 @@ def plan(scope):
         checks.append(dict(id=f'search:{len(checks)}',kind='search',query='"'+user+'"',provider='host-search'))
     for domain in scope.get('domains',[]):
         checks.append(dict(id=f'search:{len(checks)}',kind='search',query='site:'+domain,provider='host-search'))
+    # Append to preserve the original check IDs and scope-bound receipts.
+    if scope.get('account_discovery', True):
+        for i,email in enumerate(scope.get('emails',[])):
+            checks.append(dict(id=f'accounts:{i}',kind='account',target=email,provider='user-scanner'))
+    for c in checks:
+        if c['kind']=='email':
+            c.update(name='Email breach history', purpose='Look for this email in public HIBP incident listings.')
+        elif c['kind']=='username':
+            c.update(name='Public profiles using your username',purpose='Check GitHub, Reddit, Instagram and YouTube using Sherlock.')
+        elif c['kind']=='account':
+            c.update(name='Accounts linked to your email',purpose='Check registration signals on '+', '.join(account_scanner.MODULES)+'.')
+        else:
+            q=c['query']
+            name=('Public PDF documents' if 'filetype:pdf' in q else 'Public spreadsheets' if 'filetype:xlsx' in q else
+                  'Owned website visibility' if q.startswith('site:') else 'Exact email visibility' if '@' in q else 'Exact username visibility')
+            c.update(name=name,purpose='Run the exact query through the host search provider; review any relevant results.')
     return dict(run_id=run_id, checks=checks)
 
 def receipt(p, check, status, reason='', **data):
@@ -85,7 +104,7 @@ def validate_receipt(r,p):
     if c is None or r.get('provider')!=c['provider'] or r.get('kind')!=c['kind'] or r.get('status') not in STATUSES:
         raise ValueError('Unknown check or status')
     allowed={'run_id','check_id','kind','provider','status','observed_at','reason','method'}
-    allowed.update({'email':{'source_url','count','breaches'},'search':{'results'},'username':{'sites'}}[c['kind']])
+    allowed.update({'email':{'source_url','count','breaches'},'search':{'results'},'username':{'sites'},'account':{'sites','package_version'}}[c['kind']])
     if set(r)-allowed: raise ValueError('Unexpected evidence fields')
     t=datetime.fromisoformat(r.get('observed_at',''))
     if t.tzinfo is None or not datetime.now(timezone.utc)-timedelta(days=1)<=t<=datetime.now(timezone.utc)+timedelta(minutes=5):
@@ -116,16 +135,25 @@ def validate_receipt(r,p):
             if set(hit)!={'title','url','verification'} or hit['verification'] not in ('snippet_only','source_verified') or not isinstance(hit['title'],str) or len(hit['title'])>500:
                 raise ValueError('Invalid search evidence')
             safe_url(hit['url'])
-    elif c['kind']=='username':
-        if r.get('method')!='sherlock-cli' or not isinstance(r.get('sites'),list) or len(r['sites'])!=len(SITES):
-            raise ValueError('Sherlock requires site-level outcomes')
-        if {s.get('site') for s in r['sites']}!=set(SITES): raise ValueError('Site coverage mismatch')
+    elif c['kind'] in ('username','account'):
+        expected = SITES if c['kind']=='username' else account_scanner.MODULES
+        method = 'sherlock-cli' if c['kind']=='username' else 'user-scanner-library'
+        if r.get('method')!=method or not isinstance(r.get('sites'),list) or len(r['sites'])!=len(expected):
+            raise ValueError('Scanner requires site-level outcomes')
+        if c['kind']=='account' and r.get('package_version')!=account_scanner.VERSION: raise ValueError('Unreviewed version')
+        if {s.get('site') for s in r['sites']}!=set(expected): raise ValueError('Site coverage mismatch')
         for s in r['sites']:
             if set(s)!={'site','status','url','reason'} or not isinstance(s['reason'],str) or len(s['reason'])>500: raise ValueError('Invalid site evidence')
-            if s.get('status') not in ('candidate','not_found','unavailable'): raise ValueError('Invalid site result')
+            if s.get('status') not in ('candidate','not_found','unavailable','skipped'): raise ValueError('Invalid site result')
             if s.get('url'): safe_url(s['url'])
+            if c['kind']=='account' and s['url']!=account_scanner.MODULES[s['site']][1]: raise ValueError('Unexpected account link')
+        unavailable=sum(s['status'] in ('unavailable','skipped') for s in r['sites'])
+        expected_status='unavailable' if unavailable==len(expected) else 'partial' if unavailable else 'completed'
+        if r['status']!=expected_status: raise ValueError('Site outcomes disagree with check status')
     if r['status']!='completed' and c['kind']=='email' and ('breaches' in r or 'count' in r):
         raise ValueError('Incomplete email check cannot assert results')
+    if r['status']!='completed' and c['kind']=='search' and 'results' in r:
+        raise ValueError('Incomplete search cannot assert results')
     return r
 
 def parse_sherlock(text,username):
@@ -175,7 +203,12 @@ def assess(scope,receipts):
             rejected.append('Invalid, duplicate, or stale receipt ignored')
     checks=[]
     for c in p['checks']:
-        checks.append(indexed.get(c['id']) or receipt(p,c,'unavailable','No completed live observation supplied'))
+        row=dict(indexed.get(c['id']) or receipt(p,c,'unavailable','No completed live observation supplied'))
+        if c['id'] not in indexed: row['observed_at']='Not observed; no valid receipt supplied'
+        row.update(name=c['name'],purpose=c['purpose'])
+        # The exact query is private evidence, never exported with the source.
+        if 'query' in c: row['query']=c['query']
+        checks.append(row)
     personal={k:None for k in report.FIELDS}; personal.update(self_audit=True,password='unchecked')
     personal.update(scope.get('personal',{}))
     emails=[r for r in checks if r['kind']=='email' and r['status']=='completed']
@@ -191,6 +224,12 @@ def assess(scope,receipts):
     result.update(schema_version=1,run_id=p['run_id'],created_at=now(),checks=checks,validation_gaps=rejected,
                   inventory=scope.get('inventory'),email_result_limit='Public HIBP results; sensitive and unknown breaches are outside this coverage.',
                   personal_inputs=personal)
+    result['not_planned'] = []
+    if not scope.get('domains'): result['not_planned'].append('Owned website searches: no domain supplied.')
+    if not scope.get('usernames'): result['not_planned'].append('Username discovery: no username supplied.')
+    if not scope.get('account_discovery', True): result['not_planned'].append('Email account discovery: switched off in the scope.')
+    if not scope.get('backend'): result['not_planned'].append('Backend security review: no owned-system review supplied.')
+    if not scope.get('inventory'): result['not_planned'].append('Confirmed account inventory: no owner-confirmed list supplied. Scanner matches are separate.')
     result['personal']['evidence']='Provider-observed email categories; other supplied indicators are owner-reported.'
     return result
 
@@ -198,18 +237,38 @@ def private_write(path,content):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,'w',encoding='utf-8') as f: f.write(content)
 
-def run(scope,output,receipts=(),run_sherlock=True):
+def run(scope,output,receipts=(),run_sherlock=True,html=False):
     p=plan(scope); receipts=list(receipts)
     if Path(output).exists(): raise ValueError('Output already exists')
     known={r.get('check_id') for r in receipts if isinstance(r,dict)}
     for c in p['checks']:
         if c['kind']=='username' and c['id'] not in known and run_sherlock:
             receipts.append(sherlock_check(p,c))
+        if c['kind']=='account' and c['id'] not in known and run_sherlock:
+            sites=account_scanner.scan(c['target'])
+            failed=sum(s['status'] in ('unavailable','skipped') for s in sites)
+            receipts.append(receipt(p,c,'unavailable' if failed==len(sites) else 'partial' if failed else 'completed',
+                'Registration signals only; ownership requires your confirmation.',method='user-scanner-library',
+                package_version=account_scanner.VERSION,sites=sites))
     result=assess(scope,receipts)
     from live_dashboard import render
     page,remediation=render(result)
     output=Path(output); output.mkdir(mode=0o700,parents=True,exist_ok=False)
-    for name,content in [('findings.json',json.dumps(result,indent=2)),('dashboard.html',page),('remediation.md',remediation)]:
+    from readable_report import build, summary, markdown, plain_text, write_pdf, account_csv
+    sections=build(result)
+    short=summary(result)
+    result['exports']={'pdf':'unavailable'}
+    try:
+        write_pdf(output/'audit-report.pdf',sections)
+        write_pdf(output/'audit-summary.pdf',short)
+        result['exports']['pdf']='completed'
+    except ImportError:
+        result['exports']['pdf']='unavailable: install the pinned reportlab dependency; text and Markdown remain available'
+    files=[('findings.json',json.dumps(result,indent=2)),('audit-report.md',markdown(sections)),
+           ('audit-summary.md',markdown(short)),('audit-summary.txt',plain_text(short)),
+           ('audit-report.txt',plain_text(sections)),('accounts.csv',account_csv(result)),('remediation.md',remediation)]
+    if html: files.append(('dashboard.html',page))
+    for name,content in files:
         private_write(output/name,content)
     return result
 
@@ -218,6 +277,7 @@ def main():
     parser.add_argument('scope',type=Path);parser.add_argument('output',type=Path)
     parser.add_argument('--plan',action='store_true');parser.add_argument('--evidence',type=Path)
     parser.add_argument('--offline',action='store_true')
+    parser.add_argument('--html',action='store_true',help='Also create the optional interactive HTML dashboard')
     args=parser.parse_args()
     try:
         scope=read_json(args.scope)
@@ -227,9 +287,9 @@ def main():
         else:
             results=read_json(args.evidence) if args.evidence else []
             if not isinstance(results,list): raise ValueError('Expected receipt array')
-            run(scope,args.output,results,not args.offline)
+            run(scope,args.output,results,not args.offline,args.html)
     except (ValueError,TypeError,KeyError,OSError):
         parser.exit(2,'Invalid input or existing output. Use a fresh private path.\n')
-    print('Audit plan saved.' if args.plan else 'Dashboard saved; unavailable checks remain unknown.')
+    print('Audit plan saved.' if args.plan else 'Readable audit report saved; unavailable checks remain unknown.')
 
 if __name__=='__main__': main()

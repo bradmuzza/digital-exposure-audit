@@ -9,7 +9,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 FILES={'README.md','LICENSE','SECURITY.md','.gitignore','requirements.txt','.github/workflows/test.yml'}
 TREES={'skills/digital-exposure-audit':{'.py','.js','.md'},'tests':{'.py','.js'},'examples':{'.json','.md'},'scripts':{'.py'},'docs':{'.md','.json'}}
-REQUIRED={'hibp_positive','hibp_negative','sherlock','host_search','password_range','dashboard','automated_tests'}
+REQUIRED={'hibp_positive','hibp_negative','sherlock','host_search','password_range','dashboard','automated_tests','user_scanner','readable_report'}
 
 def sources(root=ROOT):
     paths=[root/n for n in FILES]

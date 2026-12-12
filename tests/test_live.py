@@ -78,10 +78,11 @@ class LiveAuditTests(unittest.TestCase):
     def test_render_escape_and_permissions(self):
         self.r['breaches'][0]['title']='<img src=x onerror=alert(1)>'
         with tempfile.TemporaryDirectory() as d:
-            out=Path(d)/'report'; a.run(self.scope,out,[self.r],False)
+            out=Path(d)/'report'; a.run(self.scope,out,[self.r],False,html=True)
             text=(out/'dashboard.html').read_text()
             self.assertNotIn('<img src=x',text); self.assertIn('&lt;img',text)
-            self.assertNotIn('fictional@example.invalid',text)
+            # Exact search queries are now intentionally included in private reports.
+            self.assertIn('fictional@example.invalid',text)
             self.assertEqual(stat.S_IMODE((out/'findings.json').stat().st_mode),0o600)
             with self.assertRaises(ValueError): a.run(self.scope,out,[],False)
     def test_backend_and_inventory_preserved(self):
