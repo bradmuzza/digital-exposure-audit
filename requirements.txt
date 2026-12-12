@@ -1,0 +1,2 @@
+# Optional live username integration. Core reports use the Python standard library.
+sherlock-project==0.16.2

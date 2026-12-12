@@ -1,0 +1,20 @@
+{
+  "tested_at": "2026-12-12T10:26:35.659243+00:00",
+  "environment": "Codex macOS native browser and web search; Python 3.15.2; Sherlock 0.16.2",
+  "checks": {
+    "host_search": "passed_with_limitations",
+    "hibp_negative": "passed",
+    "dashboard": "passed",
+    "sherlock": "passed_with_limitations",
+    "password_range": "passed",
+    "automated_tests": "passed",
+    "hibp_positive": "passed"
+  },
+  "automated_test_counts": {
+    "python": 47,
+    "javascript": 8,
+    "original_preserved": 25
+  },
+  "public_release_created": false,
+  "source_sha256": "a1e0e6a03cf610ddc5472510415b20e4b0502264288794a7e517b3d330470bda"
+}

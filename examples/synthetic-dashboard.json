@@ -1,0 +1,26 @@
+{
+  "personal": {
+    "self_audit": true,
+    "password": "found",
+    "email_breaches": 2,
+    "email_credentials_exposed": true,
+    "email_identity_or_financial_exposed": false,
+    "public_contact_exposed": true,
+    "public_sensitive_exposed": null,
+    "mfa_enabled": false,
+    "passwords_unique": false
+  },
+  "backend": {
+    "owner_review": true,
+    "checks": {
+      "credentials": "issue",
+      "private_api": "issue",
+      "database": "unchecked",
+      "admin": "clear",
+      "storage": "issue",
+      "logs": "unchecked",
+      "documents": "clear",
+      "search_visibility": "clear"
+    }
+  }
+}

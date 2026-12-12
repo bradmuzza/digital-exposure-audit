@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+private/
+*.local.json
+*.local.md
+
+demo-output/
+*.local.json
+*.local.md
+private-audit*/
+
+output/
