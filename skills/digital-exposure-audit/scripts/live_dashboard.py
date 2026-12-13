@@ -14,6 +14,91 @@ SITE_LABELS = {'candidate':'Possible account', 'not_found':'No signal returned',
                'unavailable':'Unavailable', 'skipped':'Skipped', 'not_applicable':'Invalid username format'}
 PROVIDERS = {'sherlock':'Sherlock · username', 'user-scanner':'User Scanner · email'}
 
+# Short explanations of the same incident reports cited in readable_report.py.
+# They describe the incident, never the contents of an individual's record.
+SHORT_INCIDENTS = {
+    'SynthientCredentialStuffingThreatData': 'Old email addresses and passwords from earlier leaks were combined into lists used to try reused passwords on other websites.',
+    'LinkedInScrape': 'Public LinkedIn profile details, including names and job information, were copied and circulated online.',
+    'Twitter200M': 'Email addresses were linked to public Twitter profiles. The combined list was later shared on a hacking forum.',
+    'PDL': 'A database containing names, contact details and work history was left publicly accessible on an unsecured server.',
+    'Zynga': 'Data was stolen from the games company behind Words with Friends in 2019. It included email addresses and stored password records.',
+    'Collection1': 'A large collection of email addresses and passwords from older leaks was shared online. The name refers to that collection.',
+    'OnlinerSpambot': 'Files containing email addresses and some passwords were exposed on a server used to send spam.',
+    'ExploitIn': 'Older stolen email addresses and passwords were combined into a list used to try signing in to other websites.',
+    'LinkedIn': 'LinkedIn account data was stolen in 2012. Email addresses and password records leaked; many of the passwords were later cracked.',
+}
+
+
+def simple_actions(data):
+    values=data['personal_inputs']; out=[]
+    if values['password']=='found' or values['email_credentials_exposed'] is True or values['passwords_unique'] is False:
+        out.append(('Replace affected or reused passwords', 'If you still use a password from an affected account, change it everywhere you reused it. Start with your email account and use a different password for each service.'))
+    if values['email_identity_or_financial_exposed'] is True:
+        out.append(('Protect any listed bank or identity details', 'Contact the relevant bank or organisation through its official app or phone number. Ask what protection or replacement steps are needed.'))
+    if values['mfa_enabled'] is not True:
+        out.append(('Add an extra sign-in step', 'Check your email and other important accounts for a passkey or two-factor authentication, such as an authenticator app. This scan cannot check that setting for you.'))
+    if any(s['status']=='candidate' for s in account_rows(data)):
+        out.append(('Review the accounts you recognise', 'Open the official service and check that the account is yours. Secure accounts you use; save anything important before closing an unused account.'))
+    if values['public_contact_exposed'] is True or values['public_sensitive_exposed'] is True:
+        out.append(('Remove information you want kept private', 'Ask the website owner to remove or correct your information. Then check the search engine’s removal options for any remaining search listing.'))
+    if values['email_breaches']:
+        out.append(('Watch for convincing scam messages', 'Leaked names and account details can make fake messages look real. Open the official app or website yourself when an unexpected message asks you to sign in or pay.'))
+    return out or [('Review the checks that are still unknown', 'Open Details to see what could not be checked. A scan with no reported issue is not a guarantee that every account is safe.')]
+
+
+def simple_summary(data):
+    """A short reading view, derived only from the existing observations."""
+    checks=data['checks']; sites=account_rows(data)
+    email_sites=[s for s in sites if s['provider']=='user-scanner']
+    candidates=sorted([s for s in email_sites if s['status']=='candidate'],key=lambda s:s['site'].casefold())
+    if candidates:
+        account_intro=f'<p><strong>{len(candidates)} possible matches.</strong> Confirm which accounts are yours. A match does not mean the account was hacked.</p>'
+    elif email_sites:
+        account_intro='<p>No possible accounts were returned. Some services may not have been checked successfully; this does not mean you have no accounts.</p>'
+    else:
+        account_intro='<p>No email-account results are available for this report.</p>'
+    names='<ol class="simple-accounts" type="A">'+''.join('<li>'+ (link(s['site'],s.get('url','')) or e(s['site']))+'</li>' for s in candidates)+'</ol>' if candidates else ''
+    accounts='<section id="summary-accounts" class="simple-section"><h2>Accounts found via email</h2>'+account_intro+names+'<a class="more" href="#email-accounts">How these accounts were found →</a></section>'
+
+    completed=[c for c in checks if c['kind']=='email' and c['status']=='completed']
+    incidents={b['url']:b for c in completed for b in c['breaches']}
+    if incidents:
+        intro=f'<p>Have I Been Pwned, a service that tracks leaked data, lists your email in <strong>{len(incidents)} incidents</strong>. Here is what happened in each one.</p>'
+    elif completed:
+        intro='<p>No incidents were listed in the completed email checks. Some leaks are private, unknown or missing from the service.</p>'
+    else:
+        intro='<p>The email breach check could not be completed. Your breach history is unknown.</p>'
+    password_note={'unchecked':'Your current passwords have not been checked.',
+                   'found':'You reported that a password you checked privately was found in leaked-password data. Change it wherever you still use it.',
+                   'not_found':'You reported that a privately checked password was not found in the collection. That does not prove it is safe.'}[data['personal_inputs']['password']]
+    rows=[]
+    for b in incidents.values():
+        slug=urlsplit(b['url']).path.rsplit('/',1)[-1]
+        explanation=SHORT_INCIDENTS.get(slug,'This incident was listed for your email. Reported information: '+', '.join(b['data_classes'])+'.')
+        rows.append('<li><h3>'+e(b['title'])+'</h3><p>'+e(explanation)+'</p></li>')
+    breaches='<section id="summary-breaches" class="simple-section"><h2>Breaches your email was found in</h2>'+intro+'<ul class="simple-breaches">'+''.join(rows)+'</ul><p class="plain-note">'+e(password_note)+' An email listing does not reveal your password.</p><a class="more" href="#section-2">Sources and full breach details →</a></section>'
+
+    steps=''.join('<li><h3>'+e(title)+'</h3><p>'+e(body)+'</p></li>' for title,body in simple_actions(data))
+    actions='<section id="summary-actions" class="simple-section"><h2>What to fix and how</h2><ol class="simple-actions">'+steps+'</ol><a class="more" href="#section-8">Password advice for each breach →</a><a class="more" href="#section-1">All recommendations and completion checklist →</a></section>'
+
+    searches=[c for c in checks if c['kind']=='search']
+    finished=[c for c in searches if c['status']=='completed']
+    hits=[h for c in finished for h in c.get('results',[])]
+    if hits:
+        result=f'<p><strong>{len(hits)} search listings returned.</strong> Each listing below says whether its source page was checked.</p>'
+    elif finished:
+        result=f'<p><strong>No pages were returned</strong> by the {len(finished)} searches that completed. This does not prove your information is absent from the web.</p>'
+    else:
+        result='<p>No public searches were completed. Public search visibility is unknown.</p>'
+    search_rows=[]
+    for c in searches:
+        outcome=(str(len(c.get('results',[])))+' results returned') if c['status']=='completed' else 'Could not complete' if c['status']!='skipped' else 'Not run'
+        search_rows.append('<li><strong>'+e(c['name'])+'</strong><span>'+outcome+'</span></li>')
+    hit_rows=''.join('<li>'+link(h['title'],h['url'])+'<p>'+('Your searched identifier was checked on the source page.' if h['verification']=='source_verified' else 'Search listing only. The source page was not verified.')+'</p></li>' for h in hits)
+    provider='<p class="muted">Search provider: the assistant’s web search. Google was not checked separately.</p>' if searches else '<p>No public search queries were planned for this report.</p>'
+    searches_html='<section id="summary-search" class="simple-section"><h2>Where you appeared in public searches</h2>'+result+('<ul class="simple-searches">'+''.join(search_rows)+'</ul>' if search_rows else '')+('<ul class="simple-hits">'+hit_rows+'</ul>' if hit_rows else '')+provider+'<a class="more" href="#section-4">Exact searches, search operators (“dorking”) and pages reviewed →</a><a class="more" href="#section-7">Other areas and checks outside this audit →</a></section>'
+    return accounts+breaches+actions+searches_html
+
 def email_accounts(data):
     sites=[s for s in account_rows(data) if s['provider']=='user-scanner']
     candidates=[s for s in sites if s['status']=='candidate']
@@ -86,11 +171,19 @@ CSS = '''
 '''
 
 SCRIPT = '''
-const sections=[...document.querySelectorAll('main section')];
+const panels=[...document.querySelectorAll('[role="tabpanel"]')];
+const tabs=[...document.querySelectorAll('[role="tab"]')];
+function activateTab(id){for(const panel of panels)panel.hidden=panel.id!==id;for(const tab of tabs){const active=tab.getAttribute('aria-controls')===id;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;}}
+for(const tab of tabs){tab.addEventListener('click',()=>{activateTab(tab.getAttribute('aria-controls'));location.hash=tab.getAttribute('aria-controls');});tab.addEventListener('keydown',event=>{let index=tabs.indexOf(tab);if(event.key==='ArrowRight')index=(index+1)%tabs.length;else if(event.key==='ArrowLeft')index=(index+tabs.length-1)%tabs.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=tabs.length-1;else return;event.preventDefault();tabs[index].click();tabs[index].focus();});}
+const sections=[...document.querySelectorAll('#details-panel section')];
 const sectionFilter=document.querySelector('#section-filter');
 function showSections(){for(const s of sections)s.hidden=sectionFilter.value!=='all'&&s.id!==sectionFilter.value;}
 sectionFilter.addEventListener('change',showSections);
 document.querySelector('nav').addEventListener('click',()=>{sectionFilter.value='all';showSections();});
+function revealTarget(hash){const target=document.getElementById(hash.slice(1));if(!target)return;const panel=target.closest('[role="tabpanel"]');if(!panel)return;activateTab(panel.id);if(panel.id==='details-panel'){sectionFilter.value='all';showSections();}for(let parent=target.parentElement;parent;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}}
+document.addEventListener('click',event=>{const anchor=event.target.closest('a[href^="#"]');if(anchor)revealTarget(anchor.getAttribute('href'));});
+window.addEventListener('hashchange',()=>revealTarget(location.hash));
+revealTarget(location.hash);
 const details=[...document.querySelectorAll('details')];
 document.querySelector('#expand').addEventListener('click',()=>details.forEach(d=>d.open=true));
 document.querySelector('#collapse').addEventListener('click',()=>details.forEach(d=>d.open=false));
@@ -102,9 +195,17 @@ document.querySelector('#account-reset').addEventListener('click',()=>{search.va
 const actionChecks=[...document.querySelectorAll('.action-check')];
 for(const input of actionChecks)input.addEventListener('change',()=>{document.querySelector('#action-count').textContent=actionChecks.filter(c=>c.checked).length+' of '+actionChecks.length+' actions noted in this view. Notes reset when reopened; they do not verify a fix or change the score.';});
 let printState;
-window.addEventListener('beforeprint',()=>{printState={hidden:[...sections,...rows].map(el=>[el,el.hidden]),open:details.map(el=>[el,el.open]),empty:document.querySelector('#account-empty').hidden};for(const el of [...sections,...rows])el.hidden=false;for(const el of details)el.open=true;document.querySelector('#account-empty').hidden=true;});
+window.addEventListener('beforeprint',()=>{printState={hidden:[...panels,...sections,...rows].map(el=>[el,el.hidden]),open:details.map(el=>[el,el.open]),empty:document.querySelector('#account-empty').hidden};for(const el of [...panels,...sections,...rows])el.hidden=false;for(const el of details)el.open=true;document.querySelector('#account-empty').hidden=true;});
 window.addEventListener('afterprint',()=>{if(!printState)return;for(const [el,hidden] of printState.hidden)el.hidden=hidden;for(const [el,open] of printState.open)el.open=open;document.querySelector('#account-empty').hidden=printState.empty;printState=null;});
 document.querySelector('#print').addEventListener('click',()=>window.print());
+'''
+
+CSS += '''
+.masthead .wrap{padding-top:24px;padding-bottom:24px}.masthead h1{font-size:32px}.masthead .private-note{font-size:14px}
+.report-tabs{display:flex;gap:24px;border-bottom:1px solid #c7d3e4;margin:0 auto 32px;max-width:1040px}.report-tabs button{border:0;border-radius:0;border-bottom:4px solid transparent;background:transparent;padding:12px 4px;font-size:18px;font-weight:600;min-width:100px}.report-tabs button[aria-selected=true]{border-bottom-color:#315583;color:#284f89}
+[role=tabpanel]{scroll-margin-top:24px}#summary-panel{max-width:1040px;margin:auto}.simple-section{background:#fff;border:1px solid #d4deec;border-radius:12px;padding:32px;margin:0 0 24px}.simple-section h2{font-size:26px;margin-bottom:12px}.simple-section h3{font-size:17px;margin:0 0 4px}.simple-section>p{max-width:800px}.simple-section li p{margin:0;font-size:16px}.simple-accounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px;padding-left:28px;margin:24px 0}.simple-accounts li{padding:4px}.simple-accounts a{font-weight:600;text-decoration:none}.simple-accounts a:hover{text-decoration:underline}.simple-accounts li::marker{color:#657083}.simple-breaches{list-style:none;padding:0;margin:24px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px}.simple-breaches li{border-top:1px solid #e0e6ef;padding-top:16px;overflow-wrap:anywhere}.simple-actions{padding-left:24px;margin:24px 0;display:grid;gap:20px}.simple-actions li{padding-left:8px}.simple-actions li::marker{color:#315583;font-weight:700}.plain-note{padding:16px;background:#eaf0fa;border-radius:8px}.more{display:block;width:fit-content;font-size:15px;margin-top:16px}.simple-searches{list-style:none;padding:0;margin:24px 0}.simple-searches li{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #e0e6ef;padding:12px 0}.simple-searches span{color:#475161;flex-shrink:0}.simple-hits{padding-left:24px}.simple-hits li{margin:16px 0}.summary-note{font-size:14px;color:#475161;margin:24px 4px}.footer{max-width:1040px;margin:32px auto 0}.detail-content{min-width:0}
+@media(max-width:760px){.wrap{padding:16px}.simple-section{padding:24px}.simple-accounts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}.simple-breaches{grid-template-columns:1fr;gap:16px}.simple-searches li{display:block}.simple-searches span{display:block;margin-top:4px}.masthead h1{font-size:28px}.simple-section h2{font-size:24px}.report-tabs{margin-bottom:24px}.report-tabs button{flex:1}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.report-tabs,.more{display:none!important}.simple-section{padding:16px;border:0}.simple-breaches li,.simple-actions li{break-inside:avoid}}
 '''
 
 def render(data):
@@ -142,7 +243,7 @@ def render(data):
     nav='<nav aria-label="Report sections">'+''.join('<a href="#'+anchor+'">'+e(label)+'</a>' for anchor,label in NAV)+'</nav>'
     downloads='<div class="downloads"><p>Optional downloads</p>'+download('Account checklist CSV','accounts.csv',account_csv(data),'text/csv')+download('Full report text','audit-report.txt',plain_text(sections),'text/plain')+download('Results JSON','findings.json',json.dumps(data,indent=2),'application/json')+'</div>'
     options='<option value="all">All dashboard sections</option>'+''.join('<option value="'+anchor+'">'+e(label)+'</option>' for anchor,label in NAV)
-    page='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Digital Exposure Audit</title><style>'''+CSS+'''</style></head><body><header class="masthead"><div class="wrap"><div><h1>Digital Exposure Audit</h1><p>Your findings, sources and next steps — in one dashboard.</p></div><p class="private-note">Private audit · Public-beta software<br>Keep this file private. It contains your account signals and search queries.</p></div></header><div class="wrap"><div class="metrics">'''+metric_html+'''</div><div class="layout"><aside class="sidebar">'''+nav+downloads+'''</aside><main><div class="toolbar"><label>Show section<select id="section-filter">'''+options+'''</select></label><button type="button" id="expand">Expand all details</button><button type="button" id="collapse">Collapse all details</button><button type="button" id="print">Print full report</button></div><noscript><p>All recorded results are included below. Enable JavaScript for filters; the content and download links work without it.</p></noscript>'''+''.join(rendered)+'''<footer class="footer"><p>Audit snapshot: '''+e(display_time(data['created_at']))+'''. Each check retains its own observation time. Opening or reformatting this file does not run a new scan.</p><p>This HTML file works on its own, without a server, login or external assets. Filters and action notes run locally. Opening a source link contacts that website. A scan is not anonymous: providers may receive the queried identifier and connection details.</p></footer></main></div></div><script>'''+SCRIPT+'''</script></body></html>'''
+    page='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Digital Exposure Audit</title><style>'''+CSS+'''</style></head><body><header class="masthead"><div class="wrap"><div><h1>Your digital exposure check</h1><p>Accounts, data leaks and what to do next.</p></div><p class="private-note">Private report · Beta<br>Results from '''+e(display_time(data['created_at']))+'''</p></div></header><main class="wrap"><div class="report-tabs" role="tablist" aria-label="Report view"><button type="button" role="tab" id="summary-tab" aria-controls="summary-panel" aria-selected="true" tabindex="0">Summary</button><button type="button" role="tab" id="details-tab" aria-controls="details-panel" aria-selected="false" tabindex="-1">Details</button></div><noscript><style>#details-panel[hidden]{display:block!important}.report-tabs{display:none}</style><p>JavaScript is off. The summary and full details are both shown; filters need JavaScript.</p></noscript><div id="summary-panel" role="tabpanel" aria-labelledby="summary-tab">'''+simple_summary(data)+'''<p class="summary-note">This tool is still being tested. Account matches can be wrong and some checks may not finish. Open Details for every result, skipped check and source.</p></div><div id="details-panel" role="tabpanel" aria-labelledby="details-tab" hidden><div class="metrics">'''+metric_html+'''</div><div class="layout"><aside class="sidebar">'''+nav+downloads+'''</aside><div class="detail-content"><div class="toolbar"><label>Show section<select id="section-filter">'''+options+'''</select></label><button type="button" id="expand">Expand all details</button><button type="button" id="collapse">Collapse all details</button><button type="button" id="print">Print full report</button></div>'''+''.join(rendered)+'''</div></div><p class="muted">The file opens without a server, login or external assets. Filters and action notes run locally. Opening a source link contacts that website. A scan is not anonymous: providers may receive the queried identifier and connection details.</p></div><footer class="footer"><p>Keep this report private. These are saved results; opening this file does not run a new scan.</p></footer></main><script>'''+SCRIPT+'''</script></body></html>'''
     return page,markdown([dict(title='Appropriate actions to take',items=sections[1]['items'])])
 
 def main():

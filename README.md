@@ -58,7 +58,7 @@ The host assistant supplies browser/search observations using its available tool
 
 ## Outputs you can read
 
-- **`dashboard.html`: the main output.** Open it on a PC in a browser. It contains all findings, all service outcomes, exact queries, sources, risk indicators, planned checks and appropriate actions. Filter the complete account table by service/reason, result and tool. It is one self-contained file with embedded CSV/text/JSON downloads; no server, login or external assets are required.
+- **`dashboard.html`: the main output.** Open it on a PC in a browser. The **Summary** tab lists possible accounts found via email, short explanations of each breach, what to fix and public search results. The **Details** tab holds all sources, service outcomes, exact queries, scores, planned checks, password guidance and testing limitations. Filter the complete account table by service/reason, result and tool. It is one self-contained file with embedded CSV/text/JSON downloads; no server, login or external assets are required.
 - `audit-summary.pdf` / `.txt` / `.md`: short reading copy, actions and coverage.
 - `audit-report.pdf` / `.txt` / `.md`: incident explanations, exact searches, sources and all eight risk indicators.
 - `accounts.csv` and `account-checks.txt`: every service, including possible accounts, no signal, skipped notification checks, invalid usernames and failures with reasons.

@@ -1,5 +1,15 @@
 # Live validation record
 
+## 13 December 2026 simple Summary and separate Details tabs
+
+The dashboard now opens on a plain-language Summary: an alphabetical list of possible email-linked accounts, short incident explanations, actions to take and public search outcomes. The existing complete report is retained in Details, including every service result, source, exact query, password guidance, score, unknown indicator and export. Host search is explicitly distinguished from a direct Google check.
+
+This was a presentation update using saved authorised findings. No provider lookup, account-discovery request or password check was repeated, and the embedded findings retain their original observation times. The private HTML was regenerated without publishing personal findings.
+
+The desktop browser preview was visually reviewed. Summary opens by default without the technical cards or service table. Summary-to-Details links, keyboard tab switching, exact-query expansion, section selection, account filters, empty results and reset were exercised. All service rows remained available, and the page had no horizontal overflow. Embedded CSV/JSON content is checked against the original data by the automated suite. Direct opening on a PC, physical iPhone viewing and browser printing remain untested.
+
+85 Python and 12 JavaScript tests pass. The skill validator also passes. New regression coverage checks the default separation of views, preservation of unknown/unverified states, and separation of username matches from the summary's email-account list. Scanner and provider integrations are unchanged; their earlier live-test timestamps below are retained.
+
 ## 13 December 2026 dashboard output update
 
 HTML is again the default deliverable. This presentation change reused the existing authorised findings; no provider scan or browser account lookup was repeated and observation times were preserved. The single HTML file includes all 682 recorded service entries, sources, earlier failed attempts, searches, risk indicators, actions and limitations.

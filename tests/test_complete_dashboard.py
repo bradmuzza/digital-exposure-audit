@@ -43,7 +43,7 @@ class CompleteDashboardTests(unittest.TestCase):
         downloads={attrs['download']:base64.b64decode(attrs['href'].split(',',1)[1]).decode() for tag,attrs in tags if tag=='a' and 'download' in attrs}
         self.assertEqual(len(list(csv.reader(io.StringIO(downloads['accounts.csv'])))),683)
         self.assertEqual(json.loads(downloads['findings.json']),self.data)
-        self.assertEqual(sum(tag=='section' for tag,_ in tags),10)
+        self.assertEqual(sum(tag=='section' for tag,_ in tags),14)
         self.assertIn('<strong>Unknown</strong><span class="label">Reported incidents',page)
     def test_email_account_list_excludes_username_matches(self):
         candidates=[s for c in self.data['checks'] if c['provider']=='user-scanner' for s in c.get('sites',[]) if s['status']=='candidate']
@@ -51,6 +51,40 @@ class CompleteDashboardTests(unittest.TestCase):
         self.assertEqual(sum(t=='article' and a.get('class')=='finding email-card' for t,a in tags),len(candidates))
         self.assertNotIn('Sherlock',content)
         self.assertNotIn('Username match; ownership unverified',content)
+    def test_simple_view_keeps_technical_results_behind_details_tab(self):
+        before=json.dumps(self.data)
+        page,_=d.render(self.data)
+        tags=Page(page).tags
+        panels={a['id']:a for t,a in tags if a.get('role')=='tabpanel'}
+        self.assertNotIn('hidden',panels['summary-panel'])
+        self.assertIn('hidden',panels['details-panel'])
+        summary=d.simple_summary(self.data)
+        self.assertNotIn('service-row',summary)
+        self.assertNotIn('risk-points',summary)
+        self.assertNotIn('Source: ',summary)
+        self.assertEqual(sum(t=='section' for t,a in Page(summary).tags),4)
+        self.assertEqual(json.dumps(self.data),before)
+    def test_simple_view_preserves_unknown_and_unverified_states(self):
+        summary=d.simple_summary(self.data)
+        self.assertIn('breach history is unknown',summary)
+        self.assertIn('Public search visibility is unknown',summary)
+        self.assertIn('possible matches',summary)
+        self.assertIn('current passwords have not been checked',summary)
+        c=next(c for c in self.data['checks'] if c['kind']=='search')
+        c.update(status='completed',results=[dict(title='Unverified listing',url='https://example.invalid/',verification='snippet_only')])
+        summary=d.simple_summary(self.data)
+        self.assertIn('source page was not verified',summary)
+        self.assertNotIn('identifier was checked on the source page',summary)
+    def test_simple_view_keeps_email_and_username_accounts_separate(self):
+        for c in self.data['checks']:
+            for s in c.get('sites',[]):
+                s['status']='not_found'
+            if c['kind']=='username':c['sites'][0].update(site='USERNAME ONLY',status='candidate')
+            if c['kind']=='account':c['sites'][0].update(site='EMAIL ONLY',status='candidate')
+        summary=d.simple_summary(self.data)
+        self.assertIn('EMAIL ONLY',summary)
+        self.assertNotIn('USERNAME ONLY',summary)
+        self.assertIn('1 possible matches',summary)
     def test_password_incident_does_not_invent_current_password_result(self):
         import readable_report as rr
         c=next(c for c in self.data['checks'] if c['kind']=='email')
