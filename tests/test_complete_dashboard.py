@@ -84,7 +84,43 @@ class CompleteDashboardTests(unittest.TestCase):
         summary=d.simple_summary(self.data)
         self.assertIn('EMAIL ONLY',summary)
         self.assertNotIn('USERNAME ONLY',summary)
-        self.assertIn('1 possible matches',summary)
+        self.assertIn('1 possible match</strong>',summary)
+    def test_unknown_services_do_not_claim_no_matches(self):
+        for c in self.data['checks']:
+            for site in c.get('sites', []):
+                site['status'] = 'unavailable'
+        summary = d.simple_summary(self.data)
+        self.assertIn('No usable email account results', summary)
+        self.assertNotIn('No matches returned', summary)
+        self.assertNotIn('No listings returned', summary)
+
+    def test_summary_source_links_and_partial_search_coverage(self):
+        c = next(c for c in self.data['checks'] if c['kind'] == 'search')
+        c.update(status='completed', results=[dict(title='Directory <entry>', url='https://example.invalid/entry', verification='source_verified')])
+        summary = d.simple_summary(self.data)
+        self.assertIn('Google was not checked directly', summary)
+        self.assertIn('Some searches could not be completed', summary)
+        self.assertIn('appeared on the source page', summary)
+        self.assertIn('Directory &lt;entry&gt;', summary)
+        self.assertIn('href="https://example.invalid/entry"', summary)
+        self.assertNotIn(c['query'], summary)
+        page, _ = d.render(self.data)
+        self.assertIn('href="#search-0"', page)
+        self.assertIn('<details id="search-0"', page)
+        c['results'] = []
+        self.assertIn('Some searches could not be completed', d.simple_summary(self.data))
+
+    def test_incident_categories_and_summary_order(self):
+        c = next(c for c in self.data['checks'] if c['kind'] == 'email')
+        c.update(status='completed', count=1, breaches=[dict(title='Example',url='https://haveibeenpwned.com/Breach/Example',data_classes=['Names','Email addresses'])])
+        summary = d.simple_summary(self.data)
+        self.assertIn('Names, Email addresses', summary)
+        self.assertIn('Open the incident report for more on what happened', summary)
+        self.assertIn('Your own details may differ', summary)
+        self.assertIn('href="https://haveibeenpwned.com/Breach/Example"', summary)
+        self.assertEqual([attrs['id'] for tag,attrs in Page(summary).tags if tag=='section'],
+                         ['summary-accounts','summary-breaches','summary-search','summary-actions'])
+
     def test_password_incident_does_not_invent_current_password_result(self):
         import readable_report as rr
         c=next(c for c in self.data['checks'] if c['kind']=='email')

@@ -15,12 +15,12 @@
     "browser_fallback": "passed_with_limitations"
   },
   "automated_test_counts": {
-    "python": 85,
+    "python": 88,
     "javascript": 12,
     "original_preserved": 25
   },
   "public_release_created": false,
-  "source_sha256": "7dd427d1f40e4bc290fd9a0056e989c01051f8db67d5bed320568a99a5c85f66",
+  "source_sha256": "5f3806d660bdfa340c03c5e4618b8177c13be05d4fbaeb296425919ba3dfb2b3",
   "earlier_integrations_tested_at": "2026-12-12T10:26:35.659243+00:00",
   "limitations": [
     "Actual Claude Code assistant execution, Windows/Linux installation and physical iPhone viewing untested",
@@ -50,5 +50,14 @@
     "reporting": "Saved private HTML/PDF/Markdown/text regenerated without changing findings or observation times",
     "browser": "Example HTML and Summary/Details navigation verified",
     "provider_scans": "Not repeated; integration implementation unchanged"
+  },
+  "summary_clarity_update": {
+    "validated_at": "2026-12-14T08:46:30.804172+11:00",
+    "model": "gpt-6.3-astra",
+    "change": "Summary organised around possible email-linked accounts, incident descriptions and reported information types, public listings grouped by search, and practical fixes. Exact searches and complete evidence retained in Details.",
+    "automated_tests": "88 Python and 12 JavaScript passed without skips",
+    "browser": "Offline Chrome HTML content at widths 1440, 390 and 320; no overflow; navigation, search deep links and account filtering/reset passed; desktop CSV/text/JSON downloads passed; downloaded JSON matches saved findings.",
+    "provider_scans": "Not repeated; scanner and provider implementations unchanged; earlier live observation times retained.",
+    "limitations": "Direct local-file navigation blocked by browser wrapper; physical phone and browser printing not tested."
   }
 }

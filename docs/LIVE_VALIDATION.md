@@ -89,6 +89,12 @@ The portable scripts and clean installation were tested on macOS and exercised b
 
 Reports and source receipts remain local/private and excluded from Git. The skill adds no analytics or upload service. It does not make requests anonymous: providers see queried identifiers and network metadata. No proxy rotation or CAPTCHA bypass was tested or implemented. Backend scans were not scoped or run.
 
+## 14 December 2026 · Summary and Details review
+
+The renderer reformatted an existing private email-only snapshot. No new provider requests were made. Earlier provider observation times and integration checks remain unchanged. The offline suites passed 88 Python tests and 12 JavaScript tests, including new cases for unavailable services, partial search coverage, source links and incident categories.
+
+Playwright loaded the generated HTML into offline Chrome at widths of 1440, 390 and 320 CSS pixels. Checks covered page width, summary counts, tab navigation, opening a specific search in Details and filtering and resetting the service table. Desktop Chrome downloaded all three embedded files. The downloaded JSON matched the original findings, including observation times. The browser automation wrapper blocked direct local file navigation, so these checks used the file contents. This review did not test browser printing or a physical phone.
+
 ## Gate
 
 The source allowlist excludes all private audit material. Publication requires the exact source fingerprint, passing automated checks, and live-test attestations for affected integrations. The gate now includes isolated installation and browser supplementation. It validates the maintainer's record, not cryptographic proof of remote results. Provider blocks are documented limitations, not successful account lookups.
