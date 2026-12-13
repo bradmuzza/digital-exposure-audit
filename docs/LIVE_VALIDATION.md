@@ -1,5 +1,11 @@
 # Live validation record
 
+## 13 December 2026 liquid-glass banner
+
+Only the banner styling changed: translucent blue glass, backdrop blur, a curved reflection and polished rounded edges. Solid-background fallbacks are included for browsers without backdrop filtering and for reduced-transparency preferences; print styling removes the reflections.
+
+The actual dashboard was reviewed at desktop and 390 by 844 browser sizes. Backdrop filtering was active, the heading and date remained readable, neither viewport had horizontal overflow, and Summary/Details switching worked. Report content and embedded exports match the previous HTML exactly after removing style blocks. All 85 Python and 12 JavaScript tests pass. No provider scan or password check was repeated.
+
 ## 13 December 2026 colour and visual update
 
 The existing Summary/Details interface now uses a blue-glass header and coordinated blue, coral, lilac and amber section colours. The underlying report text, observations, downloads and interactions are unchanged. The narrow layout stacks account names to prevent crowding.
