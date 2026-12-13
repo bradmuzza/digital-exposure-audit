@@ -4,6 +4,18 @@ A public-beta skill for authorised self-audits in **Codex and Claude Code**. It 
 
 ## Install
 
+### One prompt: download, install and audit
+
+Paste this into Codex or Claude Code on your computer:
+
+> Install and run this skill on my own email: https://github.com/bradmuzza/digital-exposure-audit Set up its tools automatically. Ask for my email once. Skip notification-sending checks. Make an HTML dashboard with findings, sources and fixes.
+
+The assistant handles downloading and copying the folder, then reads the installed instructions and runs them in the same conversation. The launcher installs its pinned scanner and reporting dependencies automatically. A restart is only needed for automatic skill rediscovery, not to execute the downloaded scripts.
+
+The host needs terminal, filesystem and internet access. If Python 3.10+ is missing, the assistant should help install a compatible interpreter through an available package manager, using the host's normal permissions. Missing browser/search access stays an explicit gap; a prompt cannot grant tools the host does not have. The download-to-tool-setup path has been tested in Codex on macOS; Claude Code and Windows execution remain unverified.
+
+### Manual installation (optional)
+
 Download the repository ZIP or clone it, then copy the **whole** `skills/digital-exposure-audit` folder:
 
 | Host | Personal skills folder |

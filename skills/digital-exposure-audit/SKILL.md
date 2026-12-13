@@ -5,6 +5,12 @@ description: Run an authorised self-audit with full Sherlock username discovery,
 
 # Digital Exposure Audit
 
+## Complete first-time setup
+
+When the user asks to download, install and run this skill, finish that workflow rather than returning manual download steps. Download the public repository and copy the whole `skills/digital-exposure-audit` directory into the current host's personal skills directory (`~/.agents/skills/` for Codex; `~/.claude/skills/` for Claude Code). Preserve any existing local customisations instead of overwriting them blindly. Read the installed SKILL.md and invoke its scripts directly in the same conversation; automatic host rediscovery may need a restart, but running the scripts does not.
+
+Check for a compatible Python 3.10+ interpreter. If missing, use an available package manager to install one through normal host permissions, or give the exact missing prerequisite when the environment cannot install it. The portable launcher installs the pinned scanners and reporting libraries itself. Do not ask the user to install each tool manually. Verify setup with `--prepare` and the prepared interpreter's `--doctor`, then continue into the authorised audit. Keep setup failures distinct from completed scans and finish a partial report when only some checks are available.
+
 ## One intake
 
 Reuse email identifiers and self-audit permission already supplied. Otherwise collect the requested identifiers and authorisation in one request. Ask for usernames only when the user requests username discovery; an email-only audit uses User Scanner and email/search checks without Sherlock. Do not infer usernames from emails or reuse a username from another task just because it is available. Explicitly supplied usernames for the current audit are in scope. Explain that the full email scan sends the queried email to services; notification-sending checks stay disabled. Do not ask for passwords, API keys or repeated permission. Omitted owner-side controls remain unknown. Read [privacy](references/privacy.md) when explaining traceability.

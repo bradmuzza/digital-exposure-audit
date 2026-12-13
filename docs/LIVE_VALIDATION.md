@@ -1,5 +1,13 @@
 # Live validation record
 
+## 14 December 2026 one-prompt setup
+
+The README now provides one prompt that asks the assistant to download, install and run the skill. First-use instructions explicitly cover the host skill location, compatible Python selection, automatic pinned-tool setup and direct execution in the same conversation. Host rediscovery is not a reason to stop before running the scripts. No scanner, provider or dashboard implementation changed.
+
+The public GitHub archive was freshly downloaded into an isolated temporary home. Only the complete skill folder was installed under `.agents/skills/`; the launcher created a fresh private environment. Its prepared interpreter verified Sherlock 0.16.2, User Scanner 1.5.2.7 and ReportLab 5.1.3. Plan generation and offline HTML/PDF/text reporting passed using a reserved example identifier. All 85 Python and 12 JavaScript tests passed without skips. This validates download, tool setup and reporting; it is not a new live provider audit. The earlier live scanner and browser timestamps below are retained.
+
+Python 3.12 was already available on this Mac. Installing Python on a machine with no interpreter, actual Claude Code execution and Windows remain untested. Normal host permissions and browser/search availability still apply.
+
 ## 13 December 2026 complete glass dashboard
 
 The glass finish now extends to tabs, summary panels, account tiles, search rows, detailed cards and navigation. Longer text and tables retain calm, near-opaque reading surfaces. Reduced-transparency, unsupported-filter and print fallbacks are included.

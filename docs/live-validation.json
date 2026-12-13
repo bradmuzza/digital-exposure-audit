@@ -20,7 +20,7 @@
     "original_preserved": 25
   },
   "public_release_created": false,
-  "source_sha256": "6272ac7af2891fb5ecc204d269c2293ab730c9f282a905d0189732d60ebf9582",
+  "source_sha256": "393e68536c406b20eeedb04b26d298d99ae07bcb65c1c608982d1fbbd32a3e8a",
   "earlier_integrations_tested_at": "2026-12-12T10:26:35.659243+00:00",
   "limitations": [
     "Actual Claude Code assistant execution, Windows/Linux installation and physical iPhone viewing untested",
@@ -33,5 +33,14 @@
     "Embedded download contents verified; browser download-event capture did not complete"
   ],
   "scanner_integrations_tested_at": "2026-12-12T19:51:03.162571+00:00",
-  "presentation_update": "Complete liquid-glass dashboard styling; desktop and 390x844 rendering, tab navigation, source navigation and account filtering/reset checked. Report content and embedded exports unchanged. No new provider scan."
+  "presentation_update": "Complete liquid-glass dashboard styling; desktop and 390x844 rendering, tab navigation, source navigation and account filtering/reset checked. Report content and embedded exports unchanged. No new provider scan.",
+  "setup_prompt_update": {
+    "date": "2026-12-14",
+    "download": "fresh public GitHub archive",
+    "installation": "isolated skill folder and fresh pinned-tool environment",
+    "plan_and_offline_report": "passed with reserved example identifier",
+    "automated_tests": "85 Python + 12 JavaScript, no skips",
+    "provider_scans": "not repeated; implementation unchanged",
+    "missing_python_install": "not exercised"
+  }
 }
