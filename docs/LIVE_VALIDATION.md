@@ -1,5 +1,13 @@
 # Live validation record
 
+## 13 December 2026 colour and visual update
+
+The existing Summary/Details interface now uses a blue-glass header and coordinated blue, coral, lilac and amber section colours. The underlying report text, observations, downloads and interactions are unchanged. The narrow layout stacks account names to prevent crowding.
+
+The actual saved audit was visually reviewed at the desktop viewport and a 390 by 844 browser viewport. Neither view had page-wide horizontal overflow. The narrow Details table scrolls inside its container; its account filter, reset and Summary/Details navigation worked. Source links from Summary opened the matching Details section. The original desktop viewport was restored afterward. A physical iPhone was not used.
+
+The regenerated HTML was compared with the previous version after removing style blocks: all remaining content matched exactly. Embedded results still match the original findings, and all service rows remain in the CSV. The checked section-heading, selected-tab and header-note colour pairs exceed 4.5:1 contrast, including the darkest header gradient endpoint. All 85 Python and 12 JavaScript tests pass. No new provider scans or password checks were performed.
+
 ## 13 December 2026 simple Summary and separate Details tabs
 
 The dashboard now opens on a plain-language Summary: an alphabetical list of possible email-linked accounts, short incident explanations, actions to take and public search outcomes. The existing complete report is retained in Details, including every service result, source, exact query, password guidance, score, unknown indicator and export. Host search is explicitly distinguished from a direct Google check.
