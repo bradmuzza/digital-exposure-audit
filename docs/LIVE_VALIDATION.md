@@ -1,5 +1,11 @@
 # Live validation record
 
+## 13 December 2026 complete glass dashboard
+
+The glass finish now extends to tabs, summary panels, account tiles, search rows, detailed cards and navigation. Longer text and tables retain calm, near-opaque reading surfaces. Reduced-transparency, unsupported-filter and print fallbacks are included.
+
+Desktop and 390 by 844 browser previews were visually inspected. Summary/Details navigation, the breach-source link, the 10-of-220 possible-account filter and reset worked; the narrow Summary did not overflow horizontally. The previous content and embedded exports match exactly after removing style blocks. All 85 Python and 12 JavaScript tests pass, including the 25 preserved legacy tests. No new provider request was made for this presentation change.
+
 ## 13 December 2026 liquid-glass banner
 
 Only the banner styling changed: translucent blue glass, backdrop blur, a curved reflection and polished rounded edges. Solid-background fallbacks are included for browsers without backdrop filtering and for reduced-transparency preferences; print styling removes the reflections.
