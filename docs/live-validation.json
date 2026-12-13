@@ -20,7 +20,7 @@
     "original_preserved": 25
   },
   "public_release_created": false,
-  "source_sha256": "393e68536c406b20eeedb04b26d298d99ae07bcb65c1c608982d1fbbd32a3e8a",
+  "source_sha256": "7dd427d1f40e4bc290fd9a0056e989c01051f8db67d5bed320568a99a5c85f66",
   "earlier_integrations_tested_at": "2026-12-12T10:26:35.659243+00:00",
   "limitations": [
     "Actual Claude Code assistant execution, Windows/Linux installation and physical iPhone viewing untested",
@@ -42,5 +42,13 @@
     "automated_tests": "85 Python + 12 JavaScript, no skips",
     "provider_scans": "not repeated; implementation unchanged",
     "missing_python_install": "not exercised"
+  },
+  "public_wording_update": {
+    "date": "2026-12-14",
+    "change": "Removed beta labels; retained provider and platform limitations",
+    "automated_tests": "85 Python + 12 JavaScript passed; no skips",
+    "reporting": "Saved private HTML/PDF/Markdown/text regenerated without changing findings or observation times",
+    "browser": "Example HTML and Summary/Details navigation verified",
+    "provider_scans": "Not repeated; integration implementation unchanged"
   }
 }

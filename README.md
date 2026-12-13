@@ -1,6 +1,6 @@
 # Digital Exposure Audit
 
-A public-beta skill for authorised self-audits in **Codex and Claude Code**. It runs the real Sherlock and User Scanner tools, adds available browser breach checks and public searches, and produces a complete private HTML dashboard with every service outcome and appropriate actions. No Docker or user-supplied API keys are required.
+A skill for authorised self-audits in **Codex and Claude Code**. It runs the real Sherlock and User Scanner tools, adds available browser breach checks and public searches, and produces a complete private HTML dashboard with every service outcome and appropriate actions. No Docker or user-supplied API keys are required.
 
 ## Install
 
@@ -94,7 +94,7 @@ Reports stay local and are excluded from Git. The skill adds no analytics or rep
 
 Notification-sending checks are disabled. The skill does not submit login, reset, signup or verification forms as account-discovery fallbacks. Public Instagram profile inspection is supported without signing in. Existing visible browser evidence can supplement a failed CLI result, with the earlier failure retained. No CAPTCHA bypass or proxy rotation is implemented.
 
-## Beta testing and existing features
+## Testing and existing features
 
 A fresh copy of only the downloadable skill folder was installed in an isolated environment on macOS and used to execute the full live audit. Automated tests cover parsing, false-negative protection, failed providers, browser provenance, private output and portable setup. HIBP positive/negative browser paths and native search were previously live-tested; their original timestamps are retained.
 

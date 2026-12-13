@@ -1,5 +1,11 @@
 # Live validation record
 
+## 14 December 2026 public wording update
+
+Removed the beta label from the README, skill instructions, HTML dashboard and readable reports. This changes presentation only; scanner behaviour, risk rules, evidence requirements, unknown results and platform limitations are retained. No new version tag or GitHub Release was created.
+
+All 85 Python and 12 JavaScript tests pass without skips, including complete report exports and PDF text checks. The regenerated example dashboard was opened in a desktop browser and Summary/Details navigation was exercised. The example uses synthetic findings. Saved private findings were reformatted without new provider requests or changed observation times. Earlier live integration and clean-installation records below remain the applicable tests.
+
 ## 14 December 2026 one-prompt setup
 
 The README now provides one prompt that asks the assistant to download, install and run the skill. First-use instructions explicitly cover the host skill location, compatible Python selection, automatic pinned-tool setup and direct execution in the same conversation. Host rediscovery is not a reason to stop before running the scripts. No scanner, provider or dashboard implementation changed.
@@ -52,7 +58,7 @@ The password guidance section was visually checked with six password-category in
 
 ## 13 December 2026 repair
 
-The full workflow was installed and exercised from an isolated copy of only `skills/digital-exposure-audit` on macOS, using Python 3.12 and pinned Sherlock 0.16.2, User Scanner 1.5.2.7 and ReportLab 5.1.3. The source requires no developer-local paths, repository-root requirements file or global scanner installation. This is a public beta, not a new version tag or GitHub Release.
+The full workflow was installed and exercised from an isolated copy of only `skills/digital-exposure-audit` on macOS, using Python 3.12 and pinned Sherlock 0.16.2, User Scanner 1.5.2.7 and ReportLab 5.1.3. The source requires no developer-local paths, repository-root requirements file or global scanner installation. No version tag or GitHub Release was created.
 
 | Integration | Actual test | Result |
 |---|---|---|

@@ -154,13 +154,13 @@ def build(data):
     incidents={b['url']:b for c in checks if c['kind']=='email' and c['status']=='completed' for b in c['breaches']}
     searches=[c for c in checks if c['kind']=='search']
     score='Not assessed' if p['score'] is None else f"{p['score']}/100 ({p['band']})"
-    sections=[dict(title='Your results at a glance',items=[item('Private Digital Exposure Audit - beta',
+    sections=[dict(title='Your results at a glance',items=[item('Private Digital Exposure Audit',
        'Report generated: '+display_time(data['created_at'])+'. Observation times are shown beside each check.',
        f"Priority score: {score}. This is a follow-up priority score, not a percentage chance of being hacked.",
        f"Live checks: {len(checks)} planned; {counts['completed']} completed; {counts['partial']} partly completed; {counts['unavailable']} could not complete; {counts['skipped']} skipped. Each is named below.",
        f"Risk indicators: {sum(r['known'] for r in risk)} of 8 known. All eight, including the unknowns, are explained below.",
        f"Checked HIBP results list {len(incidents)} distinct incidents. Account tools returned {sum(s['status']=='candidate' for s in sites)} possible account signals; none is automatically confirmed as yours.",
-       'Beta means this workflow is still being tested. Provider blocks and false signals are possible. This report distinguishes observed provider responses from confirmed ownership and from things that were not checked.')])]
+       'Provider blocks and false signals are possible. This report distinguishes observed provider responses from confirmed ownership and from things that were not checked.')])]
     sections.append(dict(title='Appropriate actions to take',items=actions(data)))
     findings=[]
     for b in incidents.values():
@@ -225,7 +225,7 @@ def build(data):
     backend=data['backend']
     optional.append(item('Owned-system security review', 'No applicable backend checks in this scope.' if not backend['applicable'] else
         f"Owner-reported backend score: {backend['score']}; {backend['completed']} of {backend['applicable']} applicable checks known. No active security scan was performed."))
-    optional.append(item('Limits and beta testing',data['email_result_limit'],
+    optional.append(item('Limits and testing',data['email_result_limit'],
        'The full terminal workflow and a clean skill-folder installation were exercised on macOS in Codex. Actual Claude Code execution, Windows installation and physical iPhone viewing remain untested. PDF and text need no local dashboard server.',
        'Unknown indicators add no points; they are not treated as safe. Scores are capped at 100. Candidates and ordinary search visibility add no points.',
        'Private scope, results and account lists must stay out of public bug reports and GitHub commits.'))
@@ -249,7 +249,7 @@ def summary(data):
     risks=risk_rows(data); p=data['personal']
     score='Not assessed' if p['score'] is None else f"{p['score']}/100 ({p['band']})"
     incident_count=len({b['url'] for c in data['checks'] if c['kind']=='email' and c['status']=='completed' for b in c['breaches']})
-    sections=[dict(title='Start here',items=[item('Private audit summary - beta',
+    sections=[dict(title='Start here',items=[item('Private audit summary',
         'Generated: '+display_time(data['created_at'])+'.',
         f"Priority score: {score}; {sum(r['known'] for r in risks)} of 8 risk indicators known. This score is not a probability of being hacked.",
         f"{len(data['checks'])} planned checks: {complete} completed, {partial} partly completed, {unavailable} unavailable, {skipped} skipped.",
@@ -336,7 +336,7 @@ def write_pdf(path,sections):
     body=ParagraphStyle('body',fontName='AuditVera',fontSize=11,leading=16,spaceAfter=9,splitLongWords=True)
     heading=ParagraphStyle('heading',parent=body,fontName='AuditVeraBold',fontSize=17,leading=22,spaceBefore=18,spaceAfter=12,keepWithNext=True)
     sub=ParagraphStyle('sub',parent=body,fontName='AuditVeraBold',fontSize=12,leading=17,spaceBefore=9,keepWithNext=True)
-    flow=[Paragraph('Digital Exposure Audit',heading),Paragraph('Private report | Beta',body)]
+    flow=[Paragraph('Digital Exposure Audit',heading),Paragraph('Private report',body)]
     for section in sections:
         flow.append(Paragraph(escape(section['title']),heading))
         for row in section['items']:
